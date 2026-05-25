@@ -105,8 +105,8 @@ flowchart TD
   * FastApi stack
   * uv for package manager
   * pyrpoject.toml for toml file
-* All UI work will be done in Svelte
-  * Consider using Sveltekit
+* All UI work will be done in Vue
+  * Consider using Vite with a separate `/client` app
   * tanstack query for svelte for caching/fetching data
   * the wifi setup can be a basic html/css served via python
   * consider using a lightweight svelte ui library for pre built components and simple UX

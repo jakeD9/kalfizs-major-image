@@ -21,9 +21,11 @@ class Settings(BaseSettings):
     allow_network_mutations: bool = False
     device_hostname: str = "kalfiz"
     kiosk_url: str = "http://127.0.0.1:8000/display"
+    provision_url: str = "http://127.0.0.1:8000/provision"
     hotspot_ssid: str = "Kalfiz-Setup"
     hotspot_address: str = "http://192.168.4.1:8000/provision"
     grid_default_size: int = 48
+    client_dev_server_url: str | None = None
 
     @property
     def mdns_hostname(self) -> str:

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ page_title }}</title>
+    {% for stylesheet in stylesheets %}
+    <link rel="stylesheet" href="{{ stylesheet }}" />
+    {% endfor %}
+  </head>
+  <body data-page="{{ page }}">
+    <div id="app"></div>
+    <script>
+      window.__KALFIZ_CONFIG__ = {{ bootstrap_json | safe }};
+    </script>
+    {% if dev_server_url and dev_entry %}
+    <script type="module" src="{{ dev_server_url }}/@vite/client"></script>
+    <script type="module" src="{{ dev_server_url }}/{{ dev_entry }}"></script>
+    {% elif module_entry %}
+    <script type="module" src="{{ module_entry }}"></script>
+    {% endif %}
+  </body>
+</html>

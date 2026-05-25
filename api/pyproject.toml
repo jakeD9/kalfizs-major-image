@@ -1,6 +1,6 @@
 [project]
 name = "kalfiz-major-image"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first Raspberry Pi battlemap display and media manager."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,22 +14,27 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "build>=1.2.0,<2.0.0",
     "httpx>=0.28.0,<1.0.0",
     "pytest>=8.3.0,<9.0.0",
 ]
 
 [project.scripts]
-kalfiz-major-image = "kalfiz_major_image.app:main"
+kalfiz-major-image = "src.app:main"
 
 [build-system]
 requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-package-dir = {"" = "src"}
+include-package-data = true
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["src"]
+
+[tool.setuptools.package-data]
+src = ["templates/*.html", "static/client/*.json", "static/client/.gitkeep", "static/client/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

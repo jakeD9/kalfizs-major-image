@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import mimetypes
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, File, Form, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, status
@@ -27,59 +29,137 @@ from .models import (
 
 PACKAGE_ROOT = Path(__file__).resolve().parent
 TEMPLATES_DIR = PACKAGE_ROOT / "templates"
-STATIC_DIR = PACKAGE_ROOT / "static"
+CLIENT_STATIC_DIR = PACKAGE_ROOT / "static" / "client"
+CLIENT_ASSETS_DIR = CLIENT_STATIC_DIR / "assets"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
+DEV_ENTRYPOINTS = {
+    "control": "src/control.ts",
+    "display": "src/display.ts",
+    "provision": "src/provision.ts",
+}
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+PAGE_TITLES = {
+    "control": "Kalfiz Major Image Controller",
+    "display": "Kalfiz Major Image Display",
+    "provision": "Kalfiz Major Image Provisioning",
+}
+
+
+class FrontendAssets:
+    def __init__(self, client_static_dir: Path, client_dev_server_url: str | None = None) -> None:
+        self.client_static_dir = client_static_dir
+        self.client_dev_server_url = client_dev_server_url.rstrip("/") if client_dev_server_url else None
+        self._manifest_cache: dict[str, Any] | None = None
+
+    def context_for_page(self, page: str) -> dict[str, Any]:
+        if self.client_dev_server_url:
+            return {
+                "dev_server_url": self.client_dev_server_url,
+                "dev_entry": DEV_ENTRYPOINTS[page],
+                "module_entry": None,
+                "stylesheets": [],
+            }
+
+        entry = self._manifest_entry(page)
+        if entry is None:
+            return {
+                "dev_server_url": None,
+                "dev_entry": None,
+                "module_entry": None,
+                "stylesheets": [],
+            }
+
+        stylesheets = [self._asset_url(path) for path in entry.get("css", [])]
+        return {
+            "dev_server_url": None,
+            "dev_entry": None,
+            "module_entry": self._asset_url(entry["file"]),
+            "stylesheets": stylesheets,
+        }
+
+    def _manifest_entry(self, page: str) -> dict[str, Any] | None:
+        manifest = self._read_manifest()
+        if not manifest:
+            return None
+
+        preferred_keys = (
+            f"src/{page}.ts",
+            f"{page}.html",
+            page,
+        )
+        for key in preferred_keys:
+            if key in manifest:
+                return manifest[key]
+
+        for key, entry in manifest.items():
+            if not isinstance(entry, dict):
+                continue
+            if not entry.get("isEntry"):
+                continue
+            file_name = str(entry.get("file", ""))
+            if page in key or page in file_name:
+                return entry
+        return None
+
+    def _read_manifest(self) -> dict[str, Any]:
+        if self._manifest_cache is not None:
+            return self._manifest_cache
+
+        manifest_path = self.client_static_dir / "manifest.json"
+        if not manifest_path.exists():
+            self._manifest_cache = {}
+            return self._manifest_cache
+
+        self._manifest_cache = json.loads(manifest_path.read_text())
+        return self._manifest_cache
+
+    def _asset_url(self, value: str) -> str:
+        normalized = value.removeprefix("./").removeprefix("/")
+        normalized = normalized.removeprefix("assets/")
+        return f"/assets/{normalized}"
+
+
+def create_app(settings: Settings | None = None, package_root: Path | None = None) -> FastAPI:
     app_settings = settings or get_settings()
+    resolved_root = package_root or PACKAGE_ROOT
     media_library = MediaLibrary(app_settings.media_root)
     state_store = DisplayStateStore(
         DisplayState(
             grid={"size": app_settings.grid_default_size},
         )
     )
+    frontend_assets = FrontendAssets(
+        client_static_dir=resolved_root / "static" / "client",
+        client_dev_server_url=app_settings.client_dev_server_url,
+    )
 
     app = FastAPI(title=app_settings.app_title)
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    if (resolved_root / "static" / "client" / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=str(resolved_root / "static" / "client" / "assets")), name="assets")
     app.state.settings = app_settings
     app.state.media_library = media_library
     app.state.display_state = state_store
+    app.state.frontend_assets = frontend_assets
 
     @app.get("/", response_class=HTMLResponse)
-    async def root(request: Request) -> Response:
+    async def root() -> Response:
         if app_settings.runtime_mode == "provision":
-            return templates.TemplateResponse(
-                request=request,
-                name="provision.html",
-                context=_template_context(request),
-            )
+            return RedirectResponse(url="/provision", status_code=status.HTTP_307_TEMPORARY_REDIRECT)
         return RedirectResponse(url="/control", status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 
     @app.get("/control", response_class=HTMLResponse)
     async def control_page(request: Request) -> HTMLResponse:
-        return templates.TemplateResponse(
-            request=request,
-            name="control.html",
-            context=_template_context(request),
-        )
+        return _render_page(request, "control")
 
     @app.get("/display", response_class=HTMLResponse)
     async def display_page(request: Request) -> HTMLResponse:
-        return templates.TemplateResponse(
-            request=request,
-            name="display.html",
-            context=_template_context(request),
-        )
+        return _render_page(request, "display")
 
     @app.get("/provision", response_class=HTMLResponse)
     async def provision_page(request: Request) -> HTMLResponse:
-        return templates.TemplateResponse(
-            request=request,
-            name="provision.html",
-            context=_template_context(request),
-        )
+        return _render_page(request, "provision")
 
     @app.get("/api/health")
     async def health() -> dict[str, str]:
@@ -96,6 +176,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "mdns_hostname": app_settings.mdns_hostname,
             "controller_url": app_settings.controller_url,
             "display_public_url": app_settings.display_public_url,
+            "provision_url": app_settings.provision_url,
+            "client_dev_server_url": app_settings.client_dev_server_url,
         }
 
     @app.get("/api/media")
@@ -169,12 +251,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 
 
-def _template_context(request: Request) -> dict[str, object]:
-    app_settings: Settings = request.app.state.settings
-    return {
-        "request": request,
-        "settings": app_settings,
+def _render_page(request: Request, page: str) -> HTMLResponse:
+    settings: Settings = request.app.state.settings
+    frontend_assets: FrontendAssets = request.app.state.frontend_assets
+    bootstrap = {
+        "page": page,
+        "runtimeMode": settings.runtime_mode,
+        "controllerUrl": settings.controller_url,
+        "kioskUrl": settings.kiosk_url,
+        "provisionUrl": settings.provision_url,
+        "hotspotSsid": settings.hotspot_ssid,
+        "hotspotAddress": settings.hotspot_address,
+        "deviceHostname": settings.device_hostname,
+        "mdnsHostname": settings.mdns_hostname,
+        "mediaRoot": str(settings.media_root),
     }
+    return templates.TemplateResponse(
+        request=request,
+        name="shell.html",
+        context={
+            "request": request,
+            "page": page,
+            "page_title": PAGE_TITLES[page],
+            "bootstrap_json": json.dumps(bootstrap),
+            **frontend_assets.context_for_page(page),
+        },
+    )
 
 
 async def _run_wifi_provision(settings: Settings, request_data: ProvisionWifiRequest) -> ProvisionResult:
@@ -202,7 +304,7 @@ async def _run_wifi_provision(settings: Settings, request_data: ProvisionWifiReq
 def main() -> None:
     settings = get_settings()
     uvicorn.run(
-        "kalfiz_major_image.app:app",
+        "src.app:app",
         host=settings.app_host,
         port=settings.app_port,
         reload=False,

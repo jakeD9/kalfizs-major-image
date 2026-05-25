@@ -140,7 +140,7 @@ Independent test goal:
 
 - OS target is Raspberry Pi OS Bookworm.
 - Deployment is native first; Docker is out of scope for initial implementation.
-- Frontend assumption is `Svelte` for the long-term controller/display UI, though the current implementation uses a lightweight server-rendered frontend to keep the runtime simple.
+- Frontend assumption is `Vue` for the long-term controller/display UI, though the current implementation may evolve in phases to preserve the simple Pi runtime.
 - Initial media support is `jpg`, `png`, and `webp` only.
 - Initial file management is basic CRUD plus folder creation only.
 - Current display state is ephemeral and not restored after restart.

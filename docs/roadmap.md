@@ -126,7 +126,7 @@ Items intentionally deferred from the current implementation:
 - Move/copy/reorganize workflows
 - Persisted display state across restarts
 - Dev container setup
-- Svelte frontend replacement for the current lightweight server-rendered UI
+- Vue frontend split into `/client` with a release-built asset pipeline
 
 
 ## Raw improvements

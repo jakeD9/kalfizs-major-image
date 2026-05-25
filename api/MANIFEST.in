@@ -1,0 +1,2 @@
+recursive-include src/templates *.html
+recursive-include src/static/client *

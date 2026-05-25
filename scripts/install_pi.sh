@@ -12,6 +12,7 @@ MEDIA_DIR="${MEDIA_DIR:-/var/lib/kalfiz-major-image/media}"
 ENV_TARGET="/etc/default/kalfiz-major-image"
 HOSTNAME_VALUE="${1:-${KALFIZ_DEVICE_HOSTNAME:-kalfiz}}"
 PI_USER="${SUDO_USER:-${USER:-pi}}"
+WHEEL_PATH="$(find "${ROOT_DIR}/dist" -maxdepth 1 -name 'kalfiz_major_image-*.whl' | head -n 1)"
 
 upsert_env_var() {
   local key="$1"
@@ -27,6 +28,11 @@ upsert_env_var() {
 
 echo "Installing Kalfiz Major Image into ${INSTALL_DIR}"
 
+if [[ -z "${WHEEL_PATH}" ]]; then
+  echo "Release wheel not found in ${ROOT_DIR}/dist. Use the GitHub release bundle or build the backend artifact first." >&2
+  exit 1
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y \
@@ -37,7 +43,14 @@ apt-get install -y \
 
 mkdir -p "$(dirname "${INSTALL_DIR}")"
 mkdir -p "${INSTALL_DIR}"
-cp -a "${ROOT_DIR}/." "${INSTALL_DIR}/"
+cp -a "${ROOT_DIR}/scripts" "${INSTALL_DIR}/"
+cp -a "${ROOT_DIR}/systemd" "${INSTALL_DIR}/"
+cp -a "${ROOT_DIR}/config" "${INSTALL_DIR}/"
+mkdir -p "${INSTALL_DIR}/dist"
+install -m 0644 "${WHEEL_PATH}" "${INSTALL_DIR}/dist/$(basename "${WHEEL_PATH}")"
+if [[ -f "${ROOT_DIR}/VERSION" ]]; then
+  install -m 0644 "${ROOT_DIR}/VERSION" "${INSTALL_DIR}/VERSION"
+fi
 
 chmod +x "${INSTALL_DIR}"/scripts/*.sh
 mkdir -p "${MEDIA_DIR}"
@@ -54,7 +67,7 @@ upsert_env_var "KALFIZ_MEDIA_ROOT" "${MEDIA_DIR}" "${ENV_TARGET}"
 python3 -m venv "${INSTALL_DIR}/.venv"
 source "${INSTALL_DIR}/.venv/bin/activate"
 python -m pip install --upgrade pip
-python -m pip install -e "${INSTALL_DIR}"
+python -m pip install "${INSTALL_DIR}/dist/$(basename "${WHEEL_PATH}")"
 
 for service_file in "${INSTALL_DIR}"/systemd/*.service; do
   install -m 0644 "${service_file}" /etc/systemd/system/

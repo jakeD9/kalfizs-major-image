@@ -138,6 +138,7 @@ celerybeat.pid
 
 # Environments
 .env
+.env.local
 .envrc
 .venv
 env/
@@ -207,3 +208,14 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Kalfiz monorepo outputs
+client/node_modules/
+client/dist/
+client/.yarn/
+api/build/
+api/dist/
+api/.pytest_cache/
+api/src/static/client/*
+!api/src/static/client/.gitkeep
+build/release/

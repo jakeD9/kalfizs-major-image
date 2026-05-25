@@ -1,70 +1,137 @@
 # Kalfiz Major Image
 
-Local-first Raspberry Pi battlemap display and media manager for tabletop play. The project runs one backend-driven app that serves both a controller UI and a fullscreen kiosk display, with a later provisioning mode for WiFi setup on portable devices.
+Local-first Raspberry Pi battlemap display and media manager for tabletop play. The repo now has a split app layout:
+
+- `/api` contains the FastAPI backend and packaged production server
+- `/client` contains the Vue 3 + TypeScript frontend
+- root `scripts/`, `systemd/`, and `config/` support Raspberry Pi deployment
 
 ## What is implemented
 
-- FastAPI app with:
-  - `/control` controller UI for browsing media, uploads, folder creation, rename/delete, and display controls
-  - `/display` fullscreen kiosk route
-  - `/provision` WiFi provisioning page
-  - health, status, media, display-state, websocket, and provisioning APIs
-- Disk-backed media library rooted at `KALFIZ_MEDIA_ROOT` or `./media`
+- FastAPI routes for:
+  - `/control`
+  - `/display`
+  - `/provision`
+  - `/api/*`
+  - `/ws/display`
+  - `/media/*`
+- Vue-powered controller, display, and provisioning pages
+- Disk-backed media library rooted at `KALFIZ_MEDIA_ROOT`
 - In-memory display state with:
   - pending and active media
   - confirmation/apply flow
   - grid toggle, size, and offset
-- Raspberry Pi helper scripts and `systemd` unit files for:
+- Raspberry Pi helper scripts and `systemd` units for:
   - app startup
   - Chromium kiosk launch
   - boot mode selection
   - provisioning hotspot startup
-- Pytest coverage for the core app flow
+- GitHub Actions workflows for CI and release bundle publishing
 
 ## Project layout
 
 ```text
-docs/
-  implementation.md
-  plan.md
-  roadmap.md
-src/kalfiz_major_image/
-  app.py
-  config.py
-  media.py
-  display_state.py
-  static/
-  templates/
+api/
+  pyproject.toml
+  src/
+  tests/
+client/
+  package.json
+  src/
 config/
+docs/
+media/
 scripts/
 systemd/
-tests/
-media/
 ```
 
 Planning docs live in [docs/implementation.md](/Users/duckworth/projects/kalfizs-major-image/docs/implementation.md:1), [docs/roadmap.md](/Users/duckworth/projects/kalfizs-major-image/docs/roadmap.md:1), and [docs/plan.md](/Users/duckworth/projects/kalfizs-major-image/docs/plan.md:1).
 
-## Quick start
+## Local development
 
-1. Create a virtual environment and install dependencies.
+### Backend
 
 ```bash
 uv venv
 source .venv/bin/activate
-uv pip install -e ".[dev]"
+uv pip install -e './api[dev]'
 ```
 
-2. Start the app locally.
+Run the API from the repo root:
 
 ```bash
 kalfiz-major-image
 ```
 
-3. Open the routes:
+Or use the root helper:
+
+```bash
+./start_dev.sh api
+```
+
+### Frontend
+
+The client is a separate Vite app:
+
+```bash
+cd client
+corepack enable
+yarn install
+yarn dev
+```
+
+Or use the root helper:
+
+```bash
+./start_dev.sh client
+```
+
+To have FastAPI load the Vite dev server instead of packaged assets:
+
+```bash
+export KALFIZ_CLIENT_DEV_SERVER_URL=http://127.0.0.1:5173
+```
+
+Then start the backend and open:
 
 - `http://127.0.0.1:8000/control`
 - `http://127.0.0.1:8000/display`
 - `http://127.0.0.1:8000/provision`
+
+To start both services together:
+
+```bash
+./start_dev.sh
+```
+
+### Tests
+
+Backend:
+
+```bash
+cd api
+pytest
+```
+
+Frontend:
+
+```bash
+cd client
+yarn test
+```
+
+### Version bumps
+
+To keep the backend and frontend versions in sync:
+
+```bash
+./bump_version.sh patch
+./bump_version.sh minor
+./bump_version.sh major
+./bump_version.sh 0.3.0
+```
+
+That updates both [api/pyproject.toml](/Users/duckworth/projects/kalfizs-major-image/api/pyproject.toml:1) and [client/package.json](/Users/duckworth/projects/kalfizs-major-image/client/package.json:1). After bumping, create a matching git tag like `v0.3.0` when you are ready to publish a release.
 
 ## Configuration
 
@@ -82,6 +149,7 @@ Environment variables are prefixed with `KALFIZ_`.
 - `KALFIZ_HOTSPOT_PASSWORD`
 - `KALFIZ_HOTSPOT_ADDRESS`
 - `KALFIZ_ALLOW_NETWORK_MUTATIONS`
+- `KALFIZ_CLIENT_DEV_SERVER_URL`
 
 Example:
 
@@ -90,83 +158,54 @@ export KALFIZ_MEDIA_ROOT=/var/lib/kalfiz-major-image/media
 export KALFIZ_RUNTIME_MODE=runtime
 export KALFIZ_DEVICE_HOSTNAME=kalfiz
 export KALFIZ_KIOSK_URL=http://127.0.0.1:8000/display
+export KALFIZ_CLIENT_DEV_SERVER_URL=http://127.0.0.1:5173
 ```
 
 `KALFIZ_ALLOW_NETWORK_MUTATIONS` defaults to `false`. Leave it off in local development. On a real Pi, set it to `true` only when you want `/api/provision/wifi` to call `nmcli`.
 
-## Running tests
+## Release-driven Raspberry Pi install
 
-```bash
-pytest
-```
+Target OS: Raspberry Pi OS Bookworm.
 
-If you want auto-reload while developing, you can still use:
+Production installs are designed to come from GitHub Release bundles, not a raw git checkout. GitHub Actions builds the Vue client, stages the assets into the backend package, builds the Python wheel, and publishes a Pi bundle named like `kalfiz-major-image-v0.2.0-pi.tar.gz`.
 
-```bash
-uvicorn kalfiz_major_image.app:app --reload
-```
+### Bootstrap install
 
-## Raspberry Pi deployment notes
-
-- Target OS: Raspberry Pi OS Bookworm
-- Native deployment first: no Docker is required
-- The simplest setup path is the installer script below
-
-### One-command Pi install
-
-From a fresh Raspberry Pi OS Bookworm device:
+On a fresh Raspberry Pi:
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y git
-git clone https://github.com/<your-account>/kalfiz-major-image.git
-cd kalfiz-major-image
-sudo ./scripts/install_pi.sh kalfiz
+sudo apt-get install -y curl
+curl -fsSL https://raw.githubusercontent.com/<owner>/<repo>/main/scripts/bootstrap_install_pi.sh -o /tmp/bootstrap_install_pi.sh
+sudo bash /tmp/bootstrap_install_pi.sh <owner>/<repo> latest kalfiz
 sudo reboot
 ```
 
-What the installer does:
+The bootstrap script:
+
+- resolves the requested tag or the latest public release
+- downloads the release bundle and checksum
+- verifies the checksum
+- unpacks the bundle
+- runs the bundled Pi installer
+
+### What the bundled installer does
 
 - installs required OS packages:
   - `python3-venv`
   - `chromium-browser`
   - `network-manager`
   - `avahi-daemon`
-- copies the project into `/opt/kalfiz-major-image`
+- creates `/opt/kalfiz-major-image`
+- copies deployment scripts, config, and `systemd` units into that install directory
 - creates `/var/lib/kalfiz-major-image/media` for uploaded media on the Pi's SD card
 - creates `/etc/default/kalfiz-major-image` from [config/kalfiz-major-image.env.sample](/Users/duckworth/projects/kalfizs-major-image/config/kalfiz-major-image.env.sample:1) if needed
-- creates a virtualenv and installs the app into it
-- copies the `systemd` units into `/etc/systemd/system/`
+- creates a virtualenv and installs the packaged backend wheel
+- installs the `systemd` units into `/etc/systemd/system/`
 - sets the Pi hostname and enables mDNS
 - enables `NetworkManager`, `avahi-daemon`, and `kalfiz-boot.service`
 
 After reboot, the controller UI should be reachable at `http://kalfiz.local:8000/control` by default.
-
-### Manual Pi install
-
-If you want to do it yourself instead of the installer:
-
-```bash
-sudo apt-get update
-sudo apt-get install -y python3-venv chromium-browser network-manager avahi-daemon
-sudo mkdir -p /opt/kalfiz-major-image
-sudo mkdir -p /var/lib/kalfiz-major-image/media
-sudo cp -a . /opt/kalfiz-major-image
-cd /opt/kalfiz-major-image
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e .
-sudo install -D -m 0644 config/kalfiz-major-image.env.sample /etc/default/kalfiz-major-image
-sudo sed -i 's|^KALFIZ_MEDIA_ROOT=.*|KALFIZ_MEDIA_ROOT=/var/lib/kalfiz-major-image/media|' /etc/default/kalfiz-major-image
-for service_file in systemd/*.service; do sudo install -m 0644 "$service_file" /etc/systemd/system/; done
-sudo ./scripts/setup_mdns.sh kalfiz
-sudo systemctl daemon-reload
-sudo systemctl enable NetworkManager avahi-daemon kalfiz-boot.service
-sudo reboot
-```
-
-Once connected to WiFi, the controller UI should be reachable from another device on the same network at `http://kalfiz.local:8000/control` by default. Change `KALFIZ_DEVICE_HOSTNAME` if you want a different `.local` name.
 
 ### Environment file on the Pi
 
@@ -175,6 +214,7 @@ The systemd units read environment variables from `/etc/default/kalfiz-major-ima
 For Pi installs, the default media path is `/var/lib/kalfiz-major-image/media` so uploaded files live outside the app install directory and can survive uninstalling or replacing the app code.
 
 Important note:
+
 - You generally only need to enable `kalfiz-boot.service`
 - `kalfiz-boot.service` decides whether to start runtime mode or provisioning mode
 - The app, kiosk, and hotspot services are started by that boot service as needed
@@ -244,6 +284,8 @@ Implemented now:
 - real-time display sync over websocket
 - grid overlay controls
 - provisioning UI and Pi integration scripts
+- Vue frontend split into `/client`
+- FastAPI backend split into `/api`
 
 Explicitly deferred:
 

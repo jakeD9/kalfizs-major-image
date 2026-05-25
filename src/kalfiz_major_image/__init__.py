@@ -1,1 +1,0 @@
-"""Kalfiz Major Image package."""
