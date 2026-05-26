@@ -212,6 +212,7 @@ __marimo__/
 # Kalfiz monorepo outputs
 client/node_modules/
 client/dist/
+client/designs/
 client/.yarn/
 api/build/
 api/dist/

@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 
+import ControlHeader from "./control/ControlHeader.vue";
+import ControlSidebar from "./control/ControlSidebar.vue";
+import ControlStatusBar from "./control/ControlStatusBar.vue";
+import MediaLibrary from "./control/MediaLibrary.vue";
+import PreviewWorkspace from "./control/PreviewWorkspace.vue";
+import UploadRitualModal from "./control/UploadRitualModal.vue";
+import "./control/control.css";
+
 import {
   applyDisplay,
   createFolder,
@@ -9,6 +17,7 @@ import {
   listMedia,
   renameMedia,
   type DisplayState,
+  type GridSettings,
   type MediaEntry,
   updateDisplayState,
   uploadMedia,
@@ -23,18 +32,30 @@ const message = ref("Ready.");
 const isError = ref(false);
 const entries = ref<MediaEntry[]>([]);
 const uploadFile = ref<File | null>(null);
-const folderName = ref("");
 const renameInput = ref("");
+const isUploadOpen = ref(false);
+const isBusy = ref(false);
 
 const previewUrl = computed(() =>
   selectedEntry.value?.kind === "file" ? `/media/${encodeURI(selectedEntry.value.relative_path)}` : "",
 );
-const pendingPath = computed(() => selectedEntry.value?.relative_path || displayState.value?.pending_media_path || "None");
 const activePath = computed(() => displayState.value?.active_media_path || "None");
+const selectedLabel = computed(() => selectedEntry.value?.name || "No map selected");
 
 function setMessage(text: string, error = false) {
   message.value = text;
   isError.value = error;
+}
+
+async function perform(action: () => Promise<void>) {
+  isBusy.value = true;
+  try {
+    await action();
+  } catch (error) {
+    setMessage(error instanceof Error ? error.message : "Something went wrong.", true);
+  } finally {
+    isBusy.value = false;
+  }
 }
 
 async function loadEntries() {
@@ -51,11 +72,18 @@ async function init() {
 
 function selectEntry(entry: MediaEntry) {
   if (entry.kind === "folder") {
-    currentPath.value = entry.relative_path;
-    void loadEntries();
+    openFolder(entry.relative_path);
     return;
   }
   selectedEntry.value = entry;
+  renameInput.value = entry.name;
+  setMessage(`Previewing ${entry.name}.`);
+}
+
+function openFolder(path: string) {
+  currentPath.value = path;
+  selectedEntry.value = null;
+  void perform(loadEntries);
 }
 
 function pathUp() {
@@ -63,24 +91,12 @@ function pathUp() {
     return;
   }
   currentPath.value = currentPath.value.split("/").slice(0, -1).join("/");
-  void loadEntries();
+  selectedEntry.value = null;
+  void perform(loadEntries);
 }
 
-function onUploadChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  uploadFile.value = input.files?.[0] || null;
-}
-
-async function queueSelection() {
-  if (!selectedEntry.value) {
-    setMessage("Select an image before queueing it.", true);
-    return;
-  }
-  displayState.value = await updateDisplayState({
-    pending_media_path: selectedEntry.value.relative_path,
-    applied: false,
-  });
-  setMessage(`Queued ${selectedEntry.value.name}. Confirm it when you are ready.`);
+function setUploadFile(file: File | null) {
+  uploadFile.value = file;
 }
 
 async function confirmSelection() {
@@ -88,8 +104,10 @@ async function confirmSelection() {
     setMessage("Select an image before applying it to the display.", true);
     return;
   }
-  displayState.value = await applyDisplay(selectedEntry.value.relative_path);
-  setMessage(`Applied ${selectedEntry.value.name} to the display.`);
+  await perform(async () => {
+    displayState.value = await applyDisplay(selectedEntry.value?.relative_path || "");
+    setMessage(`Applied ${selectedEntry.value?.name} to the display.`);
+  });
 }
 
 async function submitUpload() {
@@ -97,22 +115,26 @@ async function submitUpload() {
     setMessage("Choose an image to upload first.", true);
     return;
   }
-  await uploadMedia(currentPath.value, uploadFile.value);
-  setMessage(`Uploaded ${uploadFile.value.name}.`);
-  uploadFile.value = null;
-  await loadEntries();
+  await perform(async () => {
+    const uploaded = await uploadMedia(currentPath.value, uploadFile.value as File);
+    setMessage(`Uploaded ${uploaded.name}.`);
+    uploadFile.value = null;
+    isUploadOpen.value = false;
+    await loadEntries();
+  });
 }
 
-async function submitFolder() {
-  const value = folderName.value.trim();
+async function submitFolder(folderName: string) {
+  const value = folderName.trim();
   if (!value) {
     setMessage("Enter a folder name first.", true);
     return;
   }
-  await createFolder(currentPath.value, value);
-  folderName.value = "";
-  setMessage(`Created folder ${value}.`);
-  await loadEntries();
+  await perform(async () => {
+    await createFolder(currentPath.value, value);
+    setMessage(`Created folder ${value}.`);
+    await loadEntries();
+  });
 }
 
 async function submitRename() {
@@ -125,11 +147,13 @@ async function submitRename() {
     setMessage("Enter the new name first.", true);
     return;
   }
-  await renameMedia(selectedEntry.value.relative_path, value);
-  renameInput.value = "";
-  selectedEntry.value = null;
-  setMessage(`Renamed item to ${value}.`);
-  await loadEntries();
+  await perform(async () => {
+    await renameMedia(selectedEntry.value?.relative_path || "", value);
+    renameInput.value = "";
+    selectedEntry.value = null;
+    setMessage(`Renamed item to ${value}.`);
+    await loadEntries();
+  });
 }
 
 async function submitDelete() {
@@ -137,149 +161,118 @@ async function submitDelete() {
     setMessage("Select a file or folder before deleting it.", true);
     return;
   }
-  if (!window.confirm(`Delete ${selectedEntry.value.name}?`)) {
+  await deleteEntry(selectedEntry.value);
+}
+
+async function deleteEntry(entry: MediaEntry) {
+  let confirmMessage = `Delete ${entry.name}?`;
+  if (entry.kind === "folder") {
+    let childCount = 0;
+    try {
+      childCount = (await listMedia(entry.relative_path)).length;
+    } catch {
+      childCount = 0;
+    }
+    confirmMessage = childCount
+      ? `Delete folder ${entry.name}? This will also remove ${childCount} item${childCount === 1 ? "" : "s"} inside it.`
+      : `Delete folder ${entry.name}?`;
+  }
+  if (!window.confirm(confirmMessage)) {
     return;
   }
-  await deleteMedia(selectedEntry.value.relative_path);
-  setMessage(`Deleted ${selectedEntry.value.name}.`);
-  selectedEntry.value = null;
-  await loadEntries();
+  await perform(async () => {
+    const deletedName = entry.name;
+    await deleteMedia(entry.relative_path);
+    setMessage(`Deleted ${deletedName}.`);
+    if (selectedEntry.value?.relative_path === entry.relative_path) {
+      selectedEntry.value = null;
+    }
+    await loadEntries();
+  });
+}
+
+function updateGrid(partial: Partial<GridSettings>) {
+  if (!displayState.value) {
+    return;
+  }
+  displayState.value = {
+    ...displayState.value,
+    grid: {
+      ...displayState.value.grid,
+      ...partial,
+    },
+  };
 }
 
 async function saveGrid() {
   if (!displayState.value) {
     return;
   }
-  displayState.value = await updateDisplayState({
-    grid: displayState.value.grid,
+  await perform(async () => {
+    displayState.value = await updateDisplayState({
+      grid: displayState.value?.grid,
+    });
+    setMessage("Updated grid settings.");
   });
-  setMessage("Updated grid settings.");
 }
 
 onMounted(() => {
-  init().catch((error: Error) => setMessage(error.message, true));
+  perform(init);
 });
 </script>
 
 <template>
-  <main class="shell">
-    <section class="hero">
-      <div>
-        <p class="eyebrow">Controller</p>
-        <h1>Kalfiz Major Image</h1>
-        <p class="lede">Manage battlemap images on disk and push a confirmed selection to the fullscreen kiosk display.</p>
-      </div>
-      <div class="status-card">
-        <p>Mode: <strong>{{ config.runtimeMode }}</strong></p>
-        <p>Media root: <code>{{ config.mediaRoot }}</code></p>
-        <p>Controller URL: <code>{{ config.controllerUrl }}</code></p>
-        <p>Hostname: <code>{{ config.mdnsHostname }}</code></p>
-        <p>Kiosk URL: <code>{{ config.kioskUrl }}</code></p>
-      </div>
-    </section>
+  <main class="control-console">
+    <ControlHeader :config="config" />
 
-    <section class="panel-grid">
-      <section class="panel">
-        <div class="panel-header">
-          <h2>Library</h2>
-          <button type="button" class="secondary" @click="loadEntries">Refresh</button>
-        </div>
-        <div class="path-row">
-          <button type="button" class="secondary" @click="pathUp">Up</button>
-          <code>{{ currentPath ? `/${currentPath}` : "/" }}</code>
-        </div>
-        <ul class="media-list">
-          <li v-if="!entries.length" class="media-item">
-            <span>No files found in this folder yet.</span>
-          </li>
-          <li
-            v-for="entry in entries"
-            :key="entry.relative_path"
-            class="media-item"
-            :class="{ selected: selectedEntry?.relative_path === entry.relative_path }"
-          >
-            <div>
-              <strong>{{ entry.name }}</strong>
-              <div class="message">{{ entry.kind === "folder" ? "Folder" : `${Math.round((entry.size || 0) / 1024)} KB` }}</div>
-            </div>
-            <button type="button" class="secondary" @click="selectEntry(entry)">
-              {{ entry.kind === "folder" ? "Open" : "Select" }}
-            </button>
-          </li>
-        </ul>
-      </section>
+    <div class="control-layout">
+      <MediaLibrary
+        :current-path="currentPath"
+        :entries="entries"
+        :selected-entry="selectedEntry"
+        :busy="isBusy"
+        @refresh="perform(loadEntries)"
+        @path-up="pathUp"
+        @select="selectEntry"
+        @delete-entry="deleteEntry"
+        @upload-requested="isUploadOpen = true"
+        @create-folder="submitFolder"
+      />
 
-      <section class="panel">
-        <div class="panel-header">
-          <h2>File Actions</h2>
-        </div>
-        <div class="stack">
-          <label>
-            Upload image
-            <input type="file" accept=".jpg,.jpeg,.png,.webp" @change="onUploadChange" />
-          </label>
-          <button type="button" @click="submitUpload">Upload</button>
-          <label>
-            New folder
-            <input v-model="folderName" type="text" placeholder="encounter-01" />
-          </label>
-          <button type="button" @click="submitFolder">Create folder</button>
-          <label>
-            Rename selected
-            <input v-model="renameInput" type="text" placeholder="new-file-name" />
-          </label>
-          <button type="button" @click="submitRename">Rename</button>
-          <button type="button" class="danger" @click="submitDelete">Delete selected</button>
-        </div>
-      </section>
+      <PreviewWorkspace
+        :selected-entry="selectedEntry"
+        :preview-url="previewUrl"
+        :display-state="displayState"
+        :message="message"
+        :is-error="isError"
+        @confirm="confirmSelection"
+      />
 
-      <section class="panel">
-        <div class="panel-header">
-          <h2>Display State</h2>
-        </div>
-        <div class="preview-card">
-          <p>Selected file</p>
-          <strong>{{ pendingPath }}</strong>
-        </div>
-        <div class="preview-card">
-          <p>Active file</p>
-          <strong>{{ activePath }}</strong>
-        </div>
-        <div class="stack">
-          <button type="button" class="secondary" @click="queueSelection">Queue selection</button>
-          <button type="button" @click="confirmSelection">Confirm on display</button>
-        </div>
-        <div v-if="displayState" class="stack">
-          <label>
-            <input v-model="displayState.grid.enabled" type="checkbox" />
-            Grid enabled
-          </label>
-          <label>
-            Cell size
-            <input v-model.number="displayState.grid.size" type="number" min="8" max="512" />
-          </label>
-          <label>
-            Offset X
-            <input v-model.number="displayState.grid.offset_x" type="number" min="-4096" max="4096" />
-          </label>
-          <label>
-            Offset Y
-            <input v-model.number="displayState.grid.offset_y" type="number" min="-4096" max="4096" />
-          </label>
-          <button type="button" class="secondary" @click="saveGrid">Save grid</button>
-        </div>
-      </section>
-    </section>
+      <ControlSidebar
+        :display-state="displayState"
+        :selected-label="selectedLabel"
+        :active-path="activePath"
+        :rename-input="renameInput"
+        :busy="isBusy"
+        @update-grid="updateGrid"
+        @save-grid="saveGrid"
+        @confirm="confirmSelection"
+        @update:rename-input="renameInput = $event"
+        @rename="submitRename"
+        @delete="submitDelete"
+      />
+    </div>
 
-    <section class="panel">
-      <div class="panel-header">
-        <h2>Preview</h2>
-        <span class="message" :style="{ color: isError ? '#fca5a5' : undefined }">{{ message }}</span>
-      </div>
-      <div class="preview-surface">
-        <img v-if="previewUrl" :src="previewUrl" :alt="selectedEntry?.name || 'Preview image'" />
-        <p v-else>Select an image to preview it here before pushing to the kiosk display.</p>
-      </div>
-    </section>
+    <ControlStatusBar :config="config" :message="message" :is-error="isError" />
+
+    <UploadRitualModal
+      :open="isUploadOpen"
+      :current-path="currentPath"
+      :file="uploadFile"
+      :busy="isBusy"
+      @close="isUploadOpen = false"
+      @update:file="setUploadFile"
+      @submit="submitUpload"
+    />
   </main>
 </template>

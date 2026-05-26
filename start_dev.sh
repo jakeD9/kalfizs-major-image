@@ -5,7 +5,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV_PYTHON="${ROOT_DIR}/.venv/bin/python"
 CLIENT_DIR="${ROOT_DIR}/client"
 MODE="${1:-}"
-CLIENT_DEV_URL_DEFAULT="http://127.0.0.1:5173"
+APP_PORT="8010"
+CLIENT_HOST="${KALFIZ_CLIENT_DEV_HOST:-127.0.0.1}"
+CLIENT_PORT="${KALFIZ_CLIENT_DEV_PORT:-5173}"
+CLIENT_DEV_URL_DEFAULT="${KALFIZ_CLIENT_DEV_SERVER_URL:-http://${CLIENT_HOST}:${CLIENT_PORT}}"
 
 usage() {
   cat <<'EOF'
@@ -36,20 +39,26 @@ ensure_client_ready() {
 
 start_api() {
   ensure_backend_ready
-  export KALFIZ_CLIENT_DEV_SERVER_URL="${KALFIZ_CLIENT_DEV_SERVER_URL:-${CLIENT_DEV_URL_DEFAULT}}"
+  export KALFIZ_CLIENT_DEV_SERVER_URL="${CLIENT_DEV_URL_DEFAULT}"
+  echo "Starting API on http://127.0.0.1:${APP_PORT}"
+  echo "Using client dev server: ${KALFIZ_CLIENT_DEV_SERVER_URL}"
   cd "${ROOT_DIR}/api"
-  exec "${VENV_PYTHON}" -m uvicorn src.app:app --reload --host 0.0.0.0 --port 8000
+  exec "${VENV_PYTHON}" -m uvicorn src.app:app --reload --host 0.0.0.0 --port "${APP_PORT}"
 }
 
 start_client() {
   ensure_client_ready
-  exec yarn dev --host 127.0.0.1 --port 5173
+  echo "Starting client on ${CLIENT_DEV_URL_DEFAULT}"
+  exec yarn dev --host "${CLIENT_HOST}" --port "${CLIENT_PORT}"
 }
 
 start_both() {
   ensure_backend_ready
   ensure_client_ready
-  export KALFIZ_CLIENT_DEV_SERVER_URL="${KALFIZ_CLIENT_DEV_SERVER_URL:-${CLIENT_DEV_URL_DEFAULT}}"
+  export KALFIZ_CLIENT_DEV_SERVER_URL="${CLIENT_DEV_URL_DEFAULT}"
+  echo "Starting API on http://127.0.0.1:${APP_PORT}"
+  echo "Starting client on ${CLIENT_DEV_URL_DEFAULT}"
+  echo "Open http://127.0.0.1:${APP_PORT}/control"
 
   cleanup() {
     if [[ -n "${API_PID:-}" ]]; then
@@ -64,13 +73,13 @@ start_both() {
 
   (
     cd "${ROOT_DIR}/client"
-    exec yarn dev --host 127.0.0.1 --port 5173
+    exec yarn dev --host "${CLIENT_HOST}" --port "${CLIENT_PORT}"
   ) &
   CLIENT_PID=$!
 
   (
     cd "${ROOT_DIR}/api"
-    exec "${VENV_PYTHON}" -m uvicorn src.app:app --reload --host 0.0.0.0 --port 8000
+    exec "${VENV_PYTHON}" -m uvicorn src.app:app --reload --host 0.0.0.0 --port "${APP_PORT}"
   ) &
   API_PID=$!
 

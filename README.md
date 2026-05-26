@@ -92,7 +92,13 @@ To have FastAPI load the Vite dev server instead of packaged assets:
 export KALFIZ_CLIENT_DEV_SERVER_URL=http://127.0.0.1:5173
 ```
 
-Then start the backend and open:
+If port `8000` is already in use, you can override the API port for local dev:
+
+```bash
+export KALFIZ_APP_PORT=8010
+```
+
+Then start the backend and open the backend port you chose, for example:
 
 - `http://127.0.0.1:8000/control`
 - `http://127.0.0.1:8000/display`
