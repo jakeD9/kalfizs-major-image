@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+
 import type { BootConfig } from "../../lib/config";
 
 defineProps<{
@@ -9,7 +12,9 @@ defineProps<{
 <template>
   <header class="control-header">
     <div class="control-title">
-      <span class="control-glyph" aria-hidden="true">✦</span>
+      <span class="control-glyph" aria-hidden="true">
+        <FontAwesomeIcon :icon="faWandMagicSparkles" />
+      </span>
       <div>
         <p class="control-kicker">Kalfiz's Major Image</p>
         <h1>Map Grimoire</h1>

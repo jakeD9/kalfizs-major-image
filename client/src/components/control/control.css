@@ -233,50 +233,6 @@
   line-height: 1;
 }
 
-.folder-add-icon {
-  position: relative;
-  width: 18px;
-  height: 14px;
-  display: block;
-  border: 1.5px solid currentColor;
-  border-radius: 2px;
-  transform: translateY(1px);
-}
-
-.folder-add-icon::before {
-  content: "";
-  position: absolute;
-  top: -5px;
-  left: -1.5px;
-  width: 9px;
-  height: 5px;
-  border: 1.5px solid currentColor;
-  border-bottom: 0;
-  border-radius: 2px 2px 0 0;
-  background: var(--control-surface-high);
-}
-
-.folder-add-icon::after,
-.folder-add-icon span::before {
-  content: "";
-  position: absolute;
-  background: currentColor;
-}
-
-.folder-add-icon::after {
-  right: -5px;
-  bottom: -3px;
-  width: 9px;
-  height: 1.5px;
-}
-
-.folder-add-icon span::before {
-  right: -1px;
-  bottom: -6.5px;
-  width: 1.5px;
-  height: 9px;
-}
-
 .media-list {
   display: grid;
   gap: 6px;
@@ -348,37 +304,6 @@
 .media-delete-button:hover {
   border-color: rgba(255, 180, 171, 0.72);
   background: rgba(147, 0, 10, 0.68);
-}
-
-.trash-icon {
-  position: relative;
-  width: 14px;
-  height: 14px;
-  display: block;
-  border: 1.5px solid currentColor;
-  border-top: 0;
-  border-radius: 0 0 2px 2px;
-}
-
-.trash-icon::before,
-.trash-icon::after {
-  content: "";
-  position: absolute;
-  background: currentColor;
-}
-
-.trash-icon::before {
-  top: -5px;
-  left: -2px;
-  width: 18px;
-  height: 1.5px;
-}
-
-.trash-icon::after {
-  top: -8px;
-  left: 4px;
-  width: 6px;
-  height: 1.5px;
 }
 
 .media-thumb {
@@ -533,7 +458,7 @@
   text-align: center;
 }
 
-.empty-preview span {
+.empty-preview svg {
   color: var(--control-primary);
   font-size: 42px;
 }
@@ -878,7 +803,7 @@
   clip: rect(0 0 0 0);
 }
 
-.drop-zone > span {
+.drop-zone > svg {
   color: var(--control-primary);
   font-size: 44px;
 }

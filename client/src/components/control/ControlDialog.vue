@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { faXmark } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import { computed } from "vue";
 
 const props = withDefaults(
@@ -41,7 +43,9 @@ const resolvedTitleId = computed(() => props.titleId || `control-dialog-${props.
             <h2 :id="resolvedTitleId">{{ title }}</h2>
             <p v-if="description">{{ description }}</p>
           </div>
-          <button class="icon-button" type="button" :aria-label="`Close ${title} dialog`" @click="emit('close')">×</button>
+          <button class="icon-button" type="button" :aria-label="`Close ${title} dialog`" @click="emit('close')">
+            <FontAwesomeIcon :icon="faXmark" aria-hidden="true" />
+          </button>
         </header>
 
         <div class="control-dialog-body">

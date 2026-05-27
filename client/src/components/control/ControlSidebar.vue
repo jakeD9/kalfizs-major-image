@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { faTrash } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+
 import type { DisplayState, GridSettings } from "../../lib/api";
 
 defineProps<{
@@ -110,7 +113,10 @@ const emit = defineEmits<{
       </label>
       <div class="split-actions">
         <button class="secondary-button" type="button" :disabled="busy" @click="emit('rename')">Rename</button>
-        <button class="danger-button" type="button" :disabled="busy" @click="emit('delete')">Delete</button>
+        <button class="danger-button" type="button" :disabled="busy" @click="emit('delete')">
+          <FontAwesomeIcon :icon="faTrash" aria-hidden="true" />
+          Delete
+        </button>
       </div>
     </section>
   </aside>

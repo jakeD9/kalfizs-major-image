@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { faUpload } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+
 import ControlDialog from "./ControlDialog.vue";
 
 const props = defineProps<{
@@ -36,7 +39,7 @@ function onDrop(event: DragEvent) {
   >
     <label class="drop-zone" @drop.prevent="onDrop" @dragover.prevent>
       <input type="file" accept=".jpg,.jpeg,.png,.webp" @change="onUploadChange" />
-      <span aria-hidden="true">↥</span>
+      <FontAwesomeIcon :icon="faUpload" aria-hidden="true" />
       <strong>{{ file?.name || "Choose or drop a battlemap" }}</strong>
       <small>JPG, PNG, or WEBP</small>
     </label>

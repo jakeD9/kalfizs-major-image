@@ -1,4 +1,15 @@
 <script setup lang="ts">
+import {
+  faArrowUp,
+  faChevronRight,
+  faCircle,
+  faFolder,
+  faFolderPlus,
+  faRotateRight,
+  faTrash,
+  faUpload,
+} from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import { nextTick, ref } from "vue";
 
 import ControlDialog from "./ControlDialog.vue";
@@ -67,18 +78,18 @@ function sizeLabel(entry: MediaEntry) {
   <aside class="library-panel" aria-label="Map library">
     <div class="library-action">
       <button class="primary-button wide-button" type="button" :disabled="busy" @click="emit('uploadRequested')">
-        <span aria-hidden="true">↥</span>
+        <FontAwesomeIcon :icon="faUpload" aria-hidden="true" />
         Upload New Map
       </button>
     </div>
 
     <div class="library-path">
       <button class="icon-button" type="button" :disabled="!currentPath || busy" aria-label="Go up one folder" @click="emit('pathUp')">
-        ↑
+        <FontAwesomeIcon :icon="faArrowUp" aria-hidden="true" />
       </button>
       <code>{{ currentPath ? `/${currentPath}` : "/" }}</code>
       <button class="icon-button" type="button" :disabled="busy" aria-label="Refresh library" @click="emit('refresh')">
-        ↻
+        <FontAwesomeIcon :icon="faRotateRight" aria-hidden="true" />
       </button>
     </div>
 
@@ -94,9 +105,7 @@ function sizeLabel(entry: MediaEntry) {
             title="Create new folder"
             @click="openFolderPrompt"
           >
-            <span class="folder-add-icon" aria-hidden="true">
-              <span></span>
-            </span>
+            <FontAwesomeIcon :icon="faFolderPlus" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -117,13 +126,13 @@ function sizeLabel(entry: MediaEntry) {
           >
             <span class="media-thumb" aria-hidden="true">
               <img v-if="entry.kind === 'file'" :src="mediaUrl(entry)" alt="" loading="lazy" />
-              <span v-else>▰</span>
+              <FontAwesomeIcon v-else :icon="faFolder" aria-hidden="true" />
             </span>
             <span class="media-copy">
               <strong>{{ entry.name }}</strong>
               <small>{{ sizeLabel(entry) }}</small>
             </span>
-            <span class="media-affordance" aria-hidden="true">{{ entry.kind === "folder" ? "›" : "•" }}</span>
+            <FontAwesomeIcon class="media-affordance" :icon="entry.kind === 'folder' ? faChevronRight : faCircle" aria-hidden="true" />
           </button>
           <button
             class="media-delete-button"
@@ -133,7 +142,7 @@ function sizeLabel(entry: MediaEntry) {
             :title="`Delete ${entry.name}`"
             @click="emit('deleteEntry', entry)"
           >
-            <span class="trash-icon" aria-hidden="true"></span>
+            <FontAwesomeIcon :icon="faTrash" aria-hidden="true" />
           </button>
         </li>
       </ul>

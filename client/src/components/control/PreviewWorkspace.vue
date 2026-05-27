@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { faImage } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import { computed } from "vue";
 
 import type { DisplayState, MediaEntry } from "../../lib/api";
@@ -47,7 +49,7 @@ const gridStyle = computed(() => {
         <img v-if="previewUrl" :src="previewUrl" :alt="selectedEntry?.name || 'Preview image'" />
         <div v-if="previewUrl && displayState?.grid.enabled" class="stage-grid" :style="gridStyle"></div>
         <div v-if="!previewUrl" class="empty-preview">
-          <span aria-hidden="true">✧</span>
+          <FontAwesomeIcon :icon="faImage" aria-hidden="true" />
           <h2>Choose a map from the library</h2>
           <p>The selected battlemap appears here with the active grid alignment before it reaches the kiosk display.</p>
         </div>
