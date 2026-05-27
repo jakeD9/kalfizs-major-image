@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { faTrash } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
-
 import type { DisplayState, GridSettings } from "../../lib/api";
+
+const gridColorOptions: Array<{ value: GridSettings["color"]; label: string }> = [
+  { value: "white", label: "White" },
+  { value: "black", label: "Black" },
+  { value: "red", label: "Dragon Red" },
+  { value: "gold", label: "Ancient Gold" },
+  { value: "blue", label: "Arcane Blue" },
+  { value: "green", label: "Verdant Green" },
+];
 
 defineProps<{
   displayState: DisplayState | null;
   selectedLabel: string;
   activePath: string;
-  renameInput: string;
   busy: boolean;
 }>();
 
@@ -16,9 +21,6 @@ const emit = defineEmits<{
   updateGrid: [partial: Partial<GridSettings>];
   saveGrid: [];
   confirm: [];
-  "update:renameInput": [value: string];
-  rename: [];
-  delete: [];
 }>();
 </script>
 
@@ -40,7 +42,7 @@ const emit = defineEmits<{
     </section>
 
     <section class="sidebar-section" v-if="displayState">
-      <h2>Grid Alignment</h2>
+      <h2>Grid Settings</h2>
       <label class="toggle-row">
         <input
           :checked="displayState.grid.enabled"
@@ -48,6 +50,18 @@ const emit = defineEmits<{
           @change="emit('updateGrid', { enabled: ($event.target as HTMLInputElement).checked })"
         />
         <span>Grid enabled</span>
+      </label>
+
+      <label class="control-field">
+        <span>Grid color</span>
+        <select
+          :value="displayState.grid.color"
+          @change="emit('updateGrid', { color: ($event.target as HTMLSelectElement).value as GridSettings['color'] })"
+        >
+          <option v-for="option in gridColorOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
       </label>
 
       <div class="range-field">
@@ -62,6 +76,21 @@ const emit = defineEmits<{
           min="8"
           max="512"
           @input="emit('updateGrid', { size: Number(($event.target as HTMLInputElement).value) })"
+        />
+      </div>
+
+      <div class="range-field">
+        <div>
+          <label for="grid-thickness">Line Thickness</label>
+          <output>{{ displayState.grid.thickness }}px</output>
+        </div>
+        <input
+          id="grid-thickness"
+          :value="displayState.grid.thickness"
+          type="range"
+          min="1"
+          max="8"
+          @input="emit('updateGrid', { thickness: Number(($event.target as HTMLInputElement).value) })"
         />
       </div>
 
@@ -98,26 +127,6 @@ const emit = defineEmits<{
       <button class="secondary-button wide-button" type="button" :disabled="busy" @click="emit('saveGrid')">
         Save Grid Configuration
       </button>
-    </section>
-
-    <section class="sidebar-section">
-      <h2>Library Tools</h2>
-      <label class="control-field">
-        <span>Rename selected</span>
-        <input
-          :value="renameInput"
-          type="text"
-          placeholder="new-file-name"
-          @input="emit('update:renameInput', ($event.target as HTMLInputElement).value)"
-        />
-      </label>
-      <div class="split-actions">
-        <button class="secondary-button" type="button" :disabled="busy" @click="emit('rename')">Rename</button>
-        <button class="danger-button" type="button" :disabled="busy" @click="emit('delete')">
-          <FontAwesomeIcon :icon="faTrash" aria-hidden="true" />
-          Delete
-        </button>
-      </div>
     </section>
   </aside>
 </template>

@@ -17,15 +17,25 @@ const emit = defineEmits<{
   confirm: [];
 }>();
 
+const gridColorMap: Record<DisplayState["grid"]["color"], string> = {
+  white: "rgba(255, 255, 255, 0.42)",
+  black: "rgba(0, 0, 0, 0.5)",
+  red: "rgba(255, 180, 171, 0.62)",
+  gold: "rgba(255, 183, 125, 0.62)",
+  blue: "rgba(125, 194, 255, 0.58)",
+  green: "rgba(142, 220, 157, 0.58)",
+};
+
 const previewName = computed(() => props.selectedEntry?.name || "Awaiting map selection");
 const gridStyle = computed(() => {
   const grid = props.displayState?.grid;
   if (!grid?.enabled) {
     return {};
   }
+  const color = gridColorMap[grid.color] ?? gridColorMap.white;
+  const thickness = `${grid.thickness}px`;
   return {
-    backgroundImage:
-      "linear-gradient(to right, rgba(255, 180, 171, 0.58) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 180, 171, 0.58) 1px, transparent 1px)",
+    backgroundImage: `linear-gradient(to right, ${color} ${thickness}, transparent ${thickness}), linear-gradient(to bottom, ${color} ${thickness}, transparent ${thickness})`,
     backgroundSize: `${grid.size}px ${grid.size}px`,
     backgroundPosition: `${grid.offset_x}px ${grid.offset_y}px`,
   };

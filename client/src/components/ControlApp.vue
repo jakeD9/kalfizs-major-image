@@ -32,7 +32,6 @@ const message = ref("Ready.");
 const isError = ref(false);
 const entries = ref<MediaEntry[]>([]);
 const uploadFile = ref<File | null>(null);
-const renameInput = ref("");
 const isUploadOpen = ref(false);
 const isBusy = ref(false);
 
@@ -76,7 +75,6 @@ function selectEntry(entry: MediaEntry) {
     return;
   }
   selectedEntry.value = entry;
-  renameInput.value = entry.name;
   setMessage(`Previewing ${entry.name}.`);
 }
 
@@ -137,31 +135,20 @@ async function submitFolder(folderName: string) {
   });
 }
 
-async function submitRename() {
-  if (!selectedEntry.value) {
-    setMessage("Select a file or folder before renaming it.", true);
-    return;
-  }
-  const value = renameInput.value.trim();
+async function renameEntry(entry: MediaEntry, newName: string) {
+  const value = newName.trim();
   if (!value) {
     setMessage("Enter the new name first.", true);
     return;
   }
   await perform(async () => {
-    await renameMedia(selectedEntry.value?.relative_path || "", value);
-    renameInput.value = "";
-    selectedEntry.value = null;
+    await renameMedia(entry.relative_path, value);
+    if (selectedEntry.value?.relative_path === entry.relative_path) {
+      selectedEntry.value = null;
+    }
     setMessage(`Renamed item to ${value}.`);
     await loadEntries();
   });
-}
-
-async function submitDelete() {
-  if (!selectedEntry.value) {
-    setMessage("Select a file or folder before deleting it.", true);
-    return;
-  }
-  await deleteEntry(selectedEntry.value);
 }
 
 async function deleteEntry(entry: MediaEntry) {
@@ -235,6 +222,7 @@ onMounted(() => {
         @path-up="pathUp"
         @select="selectEntry"
         @delete-entry="deleteEntry"
+        @rename-entry="renameEntry"
         @upload-requested="isUploadOpen = true"
         @create-folder="submitFolder"
       />
@@ -252,14 +240,10 @@ onMounted(() => {
         :display-state="displayState"
         :selected-label="selectedLabel"
         :active-path="activePath"
-        :rename-input="renameInput"
         :busy="isBusy"
         @update-grid="updateGrid"
         @save-grid="saveGrid"
         @confirm="confirmSelection"
-        @update:rename-input="renameInput = $event"
-        @rename="submitRename"
-        @delete="submitDelete"
       />
     </div>
 

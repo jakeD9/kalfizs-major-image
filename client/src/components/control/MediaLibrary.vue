@@ -5,6 +5,7 @@ import {
   faCircle,
   faFolder,
   faFolderPlus,
+  faPenToSquare,
   faRotateRight,
   faTrash,
   faUpload,
@@ -28,13 +29,18 @@ const emit = defineEmits<{
   pathUp: [];
   select: [entry: MediaEntry];
   deleteEntry: [entry: MediaEntry];
+  renameEntry: [entry: MediaEntry, name: string];
   uploadRequested: [];
   createFolder: [name: string];
 }>();
 
 const isFolderPromptOpen = ref(false);
+const isRenamePromptOpen = ref(false);
 const newFolderName = ref("");
+const renameName = ref("");
+const renameTarget = ref<MediaEntry | null>(null);
 const folderInput = ref<HTMLInputElement | null>(null);
+const renameInput = ref<HTMLInputElement | null>(null);
 
 async function openFolderPrompt() {
   newFolderName.value = "";
@@ -54,6 +60,30 @@ function submitFolderPrompt() {
   }
   emit("createFolder", value);
   closeFolderPrompt();
+}
+
+async function openRenamePrompt(entry: MediaEntry) {
+  renameTarget.value = entry;
+  renameName.value = entry.name;
+  isRenamePromptOpen.value = true;
+  await nextTick();
+  renameInput.value?.focus();
+  renameInput.value?.select();
+}
+
+function closeRenamePrompt() {
+  isRenamePromptOpen.value = false;
+  renameTarget.value = null;
+  renameName.value = "";
+}
+
+function submitRenamePrompt() {
+  const value = renameName.value.trim();
+  if (!renameTarget.value || !value) {
+    return;
+  }
+  emit("renameEntry", renameTarget.value, value);
+  closeRenamePrompt();
 }
 
 function mediaUrl(entry: MediaEntry) {
@@ -135,7 +165,17 @@ function sizeLabel(entry: MediaEntry) {
             <FontAwesomeIcon class="media-affordance" :icon="entry.kind === 'folder' ? faChevronRight : faCircle" aria-hidden="true" />
           </button>
           <button
-            class="media-delete-button"
+            class="media-action-button media-rename-button"
+            type="button"
+            :disabled="busy"
+            :aria-label="`Rename ${entry.name}`"
+            :title="`Rename ${entry.name}`"
+            @click="openRenamePrompt(entry)"
+          >
+            <FontAwesomeIcon :icon="faPenToSquare" aria-hidden="true" />
+          </button>
+          <button
+            class="media-action-button media-delete-button"
             type="button"
             :disabled="busy"
             :aria-label="`Delete ${entry.name}`"
@@ -164,6 +204,25 @@ function sizeLabel(entry: MediaEntry) {
       <template #footer>
         <button class="ghost-button" type="button" @click="closeFolderPrompt">Cancel</button>
         <button class="primary-button" type="submit" :disabled="busy || !newFolderName.trim()">Create</button>
+      </template>
+    </ControlDialog>
+
+    <ControlDialog
+      :open="isRenamePromptOpen"
+      title="Rename Item"
+      :description="renameTarget ? `Rename ${renameTarget.name}.` : ''"
+      title-id="rename-prompt-title"
+      @close="closeRenamePrompt"
+      @submit="submitRenamePrompt"
+    >
+      <label class="control-field">
+        <span>New name</span>
+        <input ref="renameInput" v-model="renameName" type="text" placeholder="new-file-name" />
+      </label>
+
+      <template #footer>
+        <button class="ghost-button" type="button" @click="closeRenamePrompt">Cancel</button>
+        <button class="primary-button" type="submit" :disabled="busy || !renameName.trim()">Rename</button>
       </template>
     </ControlDialog>
   </aside>

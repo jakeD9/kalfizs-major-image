@@ -9,8 +9,10 @@ from pydantic import BaseModel, Field, field_validator
 class GridSettings(BaseModel):
     enabled: bool = False
     size: int = Field(default=48, ge=8, le=512)
+    thickness: int = Field(default=1, ge=1, le=8)
     offset_x: int = Field(default=0, ge=-4096, le=4096)
     offset_y: int = Field(default=0, ge=-4096, le=4096)
+    color: Literal["white", "black", "red", "gold", "blue", "green"] = "white"
 
 
 class DisplayState(BaseModel):
