@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [vue()],
   build: {
-    manifest: true,
+    manifest: "manifest.json",
     outDir: "dist",
     emptyOutDir: true,
     rollupOptions: {

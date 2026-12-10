@@ -31,7 +31,7 @@ include-package-data = true
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["src"]
+include = ["src", "src.*"]
 
 [tool.setuptools.package-data]
 src = ["templates/*.html", "static/client/*.json", "static/client/.gitkeep", "static/client/assets/*"]

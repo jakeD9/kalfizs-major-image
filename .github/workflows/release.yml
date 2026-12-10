@@ -41,6 +41,7 @@ jobs:
         run: |
           python -m venv /tmp/kalfiz-release-venv
           /tmp/kalfiz-release-venv/bin/pip install api/dist/*.whl
+          /tmp/kalfiz-release-venv/bin/python .github/scripts/check_installed_assets.py
       - name: Build release bundle
         run: ./scripts/build_release_bundle.sh "${{ steps.version.outputs.tag }}"
       - name: Publish release

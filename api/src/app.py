@@ -71,7 +71,21 @@ class FrontendAssets:
                 "stylesheets": [],
             }
 
-        stylesheets = [self._asset_url(path) for path in entry.get("css", [])]
+        manifest = self._read_manifest()
+        visited: set[str] = set()
+        stylesheets: list[str] = []
+
+        def collect_styles(chunk: dict[str, Any]) -> None:
+            for key in chunk.get("imports", []):
+                if key not in visited:
+                    visited.add(key)
+                    collect_styles(manifest[key])
+            for path in chunk.get("css", []):
+                url = self._asset_url(path)
+                if url not in stylesheets:
+                    stylesheets.append(url)
+
+        collect_styles(entry)
         return {
             "dev_server_url": None,
             "dev_entry": None,
