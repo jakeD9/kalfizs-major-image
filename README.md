@@ -126,18 +126,13 @@ cd client
 yarn test
 ```
 
-### Version bumps
+### Release versions
 
-To keep the backend and frontend versions in sync:
+Each push to `main` that passes tests and packaging publishes one Pi release for that commit. With `v0.3.0` as the highest release tag, the next release is `v0.3.1`. The release job stamps both package manifests in its build checkout. The versions committed to `main` represent the development baseline.
 
-```bash
-./bump_version.sh patch
-./bump_version.sh minor
-./bump_version.sh major
-./bump_version.sh 0.3.0
-```
+For a planned minor or major release, run `./bump_version.sh minor` or `./bump_version.sh major` and commit both manifests. A baseline higher than the latest release tag becomes the next release version. The workflow creates the tag after building the wheel and bundle.
 
-That updates both [api/pyproject.toml](/Users/duckworth/projects/kalfizs-major-image/api/pyproject.toml:1) and [client/package.json](/Users/duckworth/projects/kalfizs-major-image/client/package.json:1). After bumping, create a matching git tag like `v0.3.0` when you are ready to publish a release.
+To recover a failed release, rerun its failed job in GitHub Actions. The job reuses any release tag on the same commit, uploads the bundle and checksum together to a draft, and publishes once both uploads succeed. A retry of an already published release keeps its assets.
 
 ## Configuration
 
