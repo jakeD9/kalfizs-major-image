@@ -45,7 +45,7 @@ scripts/
 systemd/
 ```
 
-Planning docs live in [docs/implementation.md](/Users/duckworth/projects/kalfizs-major-image/docs/implementation.md:1), [docs/roadmap.md](/Users/duckworth/projects/kalfizs-major-image/docs/roadmap.md:1), and [docs/plan.md](/Users/duckworth/projects/kalfizs-major-image/docs/plan.md:1).
+The [architecture decision and roadmap](docs/adr/0001-local-first-battlemap-appliance.md) records the deployment model, phase acceptance checks and remaining WiFi provisioning work.
 
 ## Local development
 

@@ -105,9 +105,7 @@ class MediaLibrary:
 
     def resolve_path(self, relative_path: str) -> Path:
         candidate = (self.root / relative_path).resolve()
-        if not self._is_under_root(candidate):
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid path")
-        if candidate == self.root and relative_path:
+        if self.root not in candidate.parents:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid path")
         return candidate
 

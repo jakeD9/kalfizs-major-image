@@ -85,6 +85,23 @@ def test_media_crud_flow(tmp_path: Path) -> None:
     assert delete.status_code == 204
 
 
+def test_library_root_is_browsable_and_protected(tmp_path: Path) -> None:
+    client = make_client(tmp_path)
+    marker = tmp_path / "media" / "map.png"
+    marker.write_bytes(PNG_BYTES)
+
+    for path in ("", "."):
+        rename = client.patch("/api/media/rename", json={"source_path": path, "new_name": "renamed"})
+        assert rename.status_code == 400
+        delete = client.request("DELETE", "/api/media", json={"target_path": path})
+        assert delete.status_code == 400
+
+    assert marker.read_bytes() == PNG_BYTES
+    listing = client.get("/api/media")
+    assert listing.status_code == 200
+    assert [entry["name"] for entry in listing.json()["entries"]] == ["map.png"]
+
+
 def test_reject_invalid_extensions(tmp_path: Path) -> None:
     client = make_client(tmp_path)
     response = client.post(

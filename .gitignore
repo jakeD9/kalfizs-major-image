@@ -17,6 +17,7 @@ eggs/
 *.egg-info/
 pip-wheel-metadata/
 lib/
+!client/src/lib/
 lib64/
 parts/
 sdist/

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 
-import { getDisplayState, type DisplayState } from "../lib/api";
+import type { DisplayState } from "../lib/api";
 
 const displayState = ref<DisplayState | null>(null);
-const reconnectTimer = ref<number | null>(null);
+let reconnectTimer: number | undefined;
 let socket: WebSocket | null = null;
 
 const isVisible = computed(() => Boolean(displayState.value?.active_media_path && displayState.value?.applied));
@@ -37,28 +37,24 @@ const gridStyle = computed(() => {
   };
 });
 
-async function connect() {
-  displayState.value = await getDisplayState();
+function connect() {
   const protocol = window.location.protocol === "https:" ? "wss" : "ws";
   socket = new WebSocket(`${protocol}://${window.location.host}/ws/display`);
   socket.addEventListener("message", (event) => {
     displayState.value = JSON.parse(event.data) as DisplayState;
   });
-  socket.addEventListener("close", () => {
-    reconnectTimer.value = window.setTimeout(() => {
-      void connect();
-    }, 1000);
-  });
+  socket.onclose = () => {
+    reconnectTimer = window.setTimeout(connect, 1000);
+  };
 }
 
-onMounted(() => {
-  void connect();
-});
+onMounted(connect);
 
 onUnmounted(() => {
-  socket?.close();
-  if (reconnectTimer.value) {
-    window.clearTimeout(reconnectTimer.value);
+  window.clearTimeout(reconnectTimer);
+  if (socket) {
+    socket.onclose = null;
+    socket.close();
   }
 });
 </script>

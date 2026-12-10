@@ -152,18 +152,9 @@ async function renameEntry(entry: MediaEntry, newName: string) {
 }
 
 async function deleteEntry(entry: MediaEntry) {
-  let confirmMessage = `Delete ${entry.name}?`;
-  if (entry.kind === "folder") {
-    let childCount = 0;
-    try {
-      childCount = (await listMedia(entry.relative_path)).length;
-    } catch {
-      childCount = 0;
-    }
-    confirmMessage = childCount
-      ? `Delete folder ${entry.name}? This will also remove ${childCount} item${childCount === 1 ? "" : "s"} inside it.`
-      : `Delete folder ${entry.name}?`;
-  }
+  const confirmMessage = entry.kind === "folder"
+    ? `Delete folder ${entry.name} and everything inside it?`
+    : `Delete ${entry.name}?`;
   if (!window.confirm(confirmMessage)) {
     return;
   }
