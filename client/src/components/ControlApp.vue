@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 
 import ControlHeader from "./control/ControlHeader.vue";
-import ControlSidebar from "./control/ControlSidebar.vue";
+import GridCalibration from "./control/GridCalibration.vue";
 import ControlStatusBar from "./control/ControlStatusBar.vue";
 import MediaLibrary from "./control/MediaLibrary.vue";
 import PreviewWorkspace from "./control/PreviewWorkspace.vue";
@@ -16,7 +16,6 @@ import {
   getDisplayState,
   listMedia,
   renameMedia,
-  type DisplayState,
   type GridSettings,
   type MediaEntry,
   updateDisplayState,
@@ -27,19 +26,14 @@ import { getConfig } from "../lib/config";
 const config = getConfig();
 const currentPath = ref("");
 const selectedEntry = ref<MediaEntry | null>(null);
-const displayState = ref<DisplayState | null>(null);
+const activePath = ref<string | null>(null);
+const grid = ref<GridSettings>();
 const message = ref("Ready.");
 const isError = ref(false);
 const entries = ref<MediaEntry[]>([]);
 const uploadFile = ref<File | null>(null);
 const isUploadOpen = ref(false);
 const isBusy = ref(false);
-
-const previewUrl = computed(() =>
-  selectedEntry.value?.kind === "file" ? `/media/${encodeURI(selectedEntry.value.relative_path)}` : "",
-);
-const activePath = computed(() => displayState.value?.active_media_path || "None");
-const selectedLabel = computed(() => selectedEntry.value?.name || "No map selected");
 
 function setMessage(text: string, error = false) {
   message.value = text;
@@ -62,7 +56,9 @@ async function loadEntries() {
 }
 
 async function loadDisplay() {
-  displayState.value = await getDisplayState();
+  const state = await getDisplayState();
+  activePath.value = state.active_media_path;
+  grid.value = state.grid;
 }
 
 async function init() {
@@ -88,33 +84,30 @@ function pathUp() {
   if (!currentPath.value) {
     return;
   }
-  currentPath.value = currentPath.value.split("/").slice(0, -1).join("/");
-  selectedEntry.value = null;
-  void perform(loadEntries);
-}
-
-function setUploadFile(file: File | null) {
-  uploadFile.value = file;
+  openFolder(currentPath.value.split("/").slice(0, -1).join("/"));
 }
 
 async function confirmSelection() {
-  if (!selectedEntry.value) {
+  const entry = selectedEntry.value;
+  if (!entry) {
     setMessage("Select an image before applying it to the display.", true);
     return;
   }
   await perform(async () => {
-    displayState.value = await applyDisplay(selectedEntry.value?.relative_path || "");
-    setMessage(`Applied ${selectedEntry.value?.name} to the display.`);
+    const state = await applyDisplay(entry.relative_path);
+    activePath.value = state.active_media_path;
+    setMessage(`Projecting ${entry.name}.`);
   });
 }
 
 async function submitUpload() {
-  if (!uploadFile.value) {
+  const file = uploadFile.value;
+  if (!file) {
     setMessage("Choose an image to upload first.", true);
     return;
   }
   await perform(async () => {
-    const uploaded = await uploadMedia(currentPath.value, uploadFile.value as File);
+    const uploaded = await uploadMedia(currentPath.value, file);
     setMessage(`Uploaded ${uploaded.name}.`);
     uploadFile.value = null;
     isUploadOpen.value = false;
@@ -159,9 +152,8 @@ async function deleteEntry(entry: MediaEntry) {
     return;
   }
   await perform(async () => {
-    const deletedName = entry.name;
     await deleteMedia(entry.relative_path);
-    setMessage(`Deleted ${deletedName}.`);
+    setMessage(`Deleted ${entry.name}.`);
     if (selectedEntry.value?.relative_path === entry.relative_path) {
       selectedEntry.value = null;
     }
@@ -169,28 +161,11 @@ async function deleteEntry(entry: MediaEntry) {
   });
 }
 
-function updateGrid(partial: Partial<GridSettings>) {
-  if (!displayState.value) {
-    return;
-  }
-  displayState.value = {
-    ...displayState.value,
-    grid: {
-      ...displayState.value.grid,
-      ...partial,
-    },
-  };
-}
-
-async function saveGrid() {
-  if (!displayState.value) {
-    return;
-  }
+async function saveGrid(grid: GridSettings) {
   await perform(async () => {
-    displayState.value = await updateDisplayState({
-      grid: displayState.value?.grid,
-    });
-    setMessage("Updated grid settings.");
+    const state = await updateDisplayState({ grid });
+    activePath.value = state.active_media_path;
+    setMessage("Grid calibration applied.");
   });
 }
 
@@ -201,12 +176,13 @@ onMounted(() => {
 
 <template>
   <main class="control-console">
-    <ControlHeader :config="config" />
+    <ControlHeader :active-path="activePath" />
 
     <div class="control-layout">
       <MediaLibrary
         :current-path="currentPath"
         :entries="entries"
+        :active-path="activePath"
         :selected-entry="selectedEntry"
         :busy="isBusy"
         @refresh="perform(loadEntries)"
@@ -220,21 +196,16 @@ onMounted(() => {
 
       <PreviewWorkspace
         :selected-entry="selectedEntry"
-        :preview-url="previewUrl"
-        :display-state="displayState"
-        :message="message"
-        :is-error="isError"
+        :grid="grid"
+        :busy="isBusy"
         @confirm="confirmSelection"
       />
 
-      <ControlSidebar
-        :display-state="displayState"
-        :selected-label="selectedLabel"
-        :active-path="activePath"
+      <GridCalibration
+        v-if="grid"
+        v-model="grid"
         :busy="isBusy"
-        @update-grid="updateGrid"
-        @save-grid="saveGrid"
-        @confirm="confirmSelection"
+        @apply="saveGrid"
       />
     </div>
 
@@ -243,10 +214,9 @@ onMounted(() => {
     <UploadRitualModal
       :open="isUploadOpen"
       :current-path="currentPath"
-      :file="uploadFile"
+      v-model:file="uploadFile"
       :busy="isBusy"
       @close="isUploadOpen = false"
-      @update:file="setUploadFile"
       @submit="submitUpload"
     />
   </main>

@@ -1,26 +1,18 @@
 <script setup lang="ts">
 import {
-  faArrowUp,
-  faChevronRight,
-  faCircle,
-  faFolder,
-  faFolderPlus,
-  faPenToSquare,
-  faRotateRight,
-  faTrash,
-  faUpload,
+  faArrowUp, faEllipsis, faFolder, faFolderPlus, faRotateRight, faUpload,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
-import { nextTick, ref } from "vue";
+import { ref } from "vue";
 
+import { mediaUrl, type MediaEntry } from "../../lib/api";
 import ControlDialog from "./ControlDialog.vue";
-
-import type { MediaEntry } from "../../lib/api";
 
 defineProps<{
   currentPath: string;
   entries: MediaEntry[];
   selectedEntry: MediaEntry | null;
+  activePath?: string | null;
   busy: boolean;
 }>();
 
@@ -34,195 +26,92 @@ const emit = defineEmits<{
   createFolder: [name: string];
 }>();
 
-const isFolderPromptOpen = ref(false);
-const isRenamePromptOpen = ref(false);
-const newFolderName = ref("");
-const renameName = ref("");
-const renameTarget = ref<MediaEntry | null>(null);
-const folderInput = ref<HTMLInputElement | null>(null);
-const renameInput = ref<HTMLInputElement | null>(null);
+const promptOpen = ref(false);
+const target = ref<MediaEntry | null>(null);
+const name = ref("");
 
-async function openFolderPrompt() {
-  newFolderName.value = "";
-  isFolderPromptOpen.value = true;
-  await nextTick();
-  folderInput.value?.focus();
+function openPrompt(entry: MediaEntry | null) {
+  target.value = entry;
+  name.value = entry?.name ?? "";
+  promptOpen.value = true;
 }
 
-function closeFolderPrompt() {
-  isFolderPromptOpen.value = false;
-}
-
-function submitFolderPrompt() {
-  const value = newFolderName.value.trim();
-  if (!value) {
-    return;
-  }
-  emit("createFolder", value);
-  closeFolderPrompt();
-}
-
-async function openRenamePrompt(entry: MediaEntry) {
-  renameTarget.value = entry;
-  renameName.value = entry.name;
-  isRenamePromptOpen.value = true;
-  await nextTick();
-  renameInput.value?.focus();
-  renameInput.value?.select();
-}
-
-function closeRenamePrompt() {
-  isRenamePromptOpen.value = false;
-  renameTarget.value = null;
-  renameName.value = "";
-}
-
-function submitRenamePrompt() {
-  const value = renameName.value.trim();
-  if (!renameTarget.value || !value) {
-    return;
-  }
-  emit("renameEntry", renameTarget.value, value);
-  closeRenamePrompt();
-}
-
-function mediaUrl(entry: MediaEntry) {
-  return entry.kind === "file" ? `/media/${encodeURI(entry.relative_path)}` : "";
+function submitName() {
+  const value = name.value.trim();
+  if (!value) return;
+  if (target.value) emit("renameEntry", target.value, value);
+  else emit("createFolder", value);
+  promptOpen.value = false;
 }
 
 function sizeLabel(entry: MediaEntry) {
-  if (entry.kind === "folder") {
-    return "Folder";
-  }
-  if (!entry.size) {
-    return "File";
-  }
-  if (entry.size > 1024 * 1024) {
-    return `${(entry.size / 1024 / 1024).toFixed(1)} MB`;
-  }
+  if (entry.kind === "folder") return "Folder";
+  if (!entry.size) return "File";
+  if (entry.size > 1024 * 1024) return `${(entry.size / 1024 / 1024).toFixed(1)} MB`;
   return `${Math.max(1, Math.round(entry.size / 1024))} KB`;
 }
 </script>
 
 <template>
-  <aside class="library-panel" aria-label="Map library">
-    <div class="library-action">
-      <button class="primary-button wide-button" type="button" :disabled="busy" @click="emit('uploadRequested')">
-        <FontAwesomeIcon :icon="faUpload" aria-hidden="true" />
-        Upload New Map
+  <aside class="library-panel" aria-label="Map Collection">
+    <div class="library-actions">
+      <button class="primary-button" :disabled="busy" @click="emit('uploadRequested')">
+        <FontAwesomeIcon :icon="faUpload" /> Upload
+      </button>
+      <button aria-label="New folder" title="New folder" :disabled="busy" @click="openPrompt(null)">
+        <FontAwesomeIcon :icon="faFolderPlus" />
+      </button>
+      <button aria-label="Refresh collection" title="Refresh collection" :disabled="busy" @click="emit('refresh')">
+        <FontAwesomeIcon :icon="faRotateRight" />
       </button>
     </div>
-
     <div class="library-path">
-      <button class="icon-button" type="button" :disabled="!currentPath || busy" aria-label="Go up one folder" @click="emit('pathUp')">
-        <FontAwesomeIcon :icon="faArrowUp" aria-hidden="true" />
+      <button v-if="currentPath" aria-label="Up one folder" :disabled="busy" @click="emit('pathUp')">
+        <FontAwesomeIcon :icon="faArrowUp" />
       </button>
-      <code>{{ currentPath ? `/${currentPath}` : "/" }}</code>
-      <button class="icon-button" type="button" :disabled="busy" aria-label="Refresh library" @click="emit('refresh')">
-        <FontAwesomeIcon :icon="faRotateRight" aria-hidden="true" />
-      </button>
+      <FontAwesomeIcon v-else :icon="faFolder" />
+      <strong :title="currentPath">{{ currentPath || "Map Collection" }}</strong>
     </div>
-
-    <div class="library-scroll">
-      <div class="library-heading">
-        <p class="section-label">Library</p>
-        <div class="library-heading-actions">
-          <button
-            class="icon-button"
-            type="button"
-            :disabled="busy"
-            aria-label="Create new folder"
-            title="Create new folder"
-            @click="openFolderPrompt"
-          >
-            <FontAwesomeIcon :icon="faFolderPlus" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      <ul class="media-list">
-        <li v-if="!entries.length" class="empty-library">
-          No files found in this folder yet.
-        </li>
-        <li v-for="entry in entries" :key="entry.relative_path" class="media-row-item">
-          <button
-            class="media-row"
-            :class="{
-              selected: selectedEntry?.relative_path === entry.relative_path,
-              folder: entry.kind === 'folder',
-            }"
-            type="button"
-            :disabled="busy"
-            @click="emit('select', entry)"
-          >
-            <span class="media-thumb" aria-hidden="true">
-              <img v-if="entry.kind === 'file'" :src="mediaUrl(entry)" alt="" loading="lazy" />
-              <FontAwesomeIcon v-else :icon="faFolder" aria-hidden="true" />
-            </span>
-            <span class="media-copy">
-              <strong>{{ entry.name }}</strong>
-              <small>{{ sizeLabel(entry) }}</small>
-            </span>
-            <FontAwesomeIcon class="media-affordance" :icon="entry.kind === 'folder' ? faChevronRight : faCircle" aria-hidden="true" />
-          </button>
-          <button
-            class="media-action-button media-rename-button"
-            type="button"
-            :disabled="busy"
-            :aria-label="`Rename ${entry.name}`"
-            :title="`Rename ${entry.name}`"
-            @click="openRenamePrompt(entry)"
-          >
-            <FontAwesomeIcon :icon="faPenToSquare" aria-hidden="true" />
-          </button>
-          <button
-            class="media-action-button media-delete-button"
-            type="button"
-            :disabled="busy"
-            :aria-label="`Delete ${entry.name}`"
-            :title="`Delete ${entry.name}`"
-            @click="emit('deleteEntry', entry)"
-          >
-            <FontAwesomeIcon :icon="faTrash" aria-hidden="true" />
-          </button>
-        </li>
-      </ul>
-    </div>
-
+    <ul class="collection">
+      <li v-if="!entries.length && !busy" class="empty-library">Upload a map or create a folder to get started.</li>
+      <li v-for="entry in entries" :key="entry.relative_path" :class="{ selected: selectedEntry?.relative_path === entry.relative_path }">
+        <button class="media-row" :disabled="busy" :title="entry.name" @click="emit('select', entry)">
+          <img v-if="entry.kind === 'file'" :src="mediaUrl(entry.relative_path)" alt="" loading="lazy" />
+          <FontAwesomeIcon v-else :icon="faFolder" />
+          <span>
+            <strong>{{ entry.name }}</strong>
+            <small v-if="entry.relative_path === activePath"><span class="live-dot"></span> Projecting</small>
+            <small v-else>{{ sizeLabel(entry) }}</small>
+          </span>
+        </button>
+        <button :disabled="busy" :aria-label="`Manage ${entry.name}`" @click="openPrompt(entry)">
+          <FontAwesomeIcon :icon="faEllipsis" />
+        </button>
+      </li>
+    </ul>
+    <img v-if="selectedEntry" class="projector" src="./projector.webp" alt="" />
     <ControlDialog
-      :open="isFolderPromptOpen"
-      title="New Folder"
-      :description="`Create a folder in ${currentPath ? `/${currentPath}` : 'the root library'}.`"
-      title-id="folder-prompt-title"
-      @close="closeFolderPrompt"
-      @submit="submitFolderPrompt"
+      :open="promptOpen"
+      :title="target ? 'Manage ' + target.name : 'New folder'"
+      @close="promptOpen = false"
+      @submit="submitName"
     >
-      <label class="control-field">
-        <span>Folder name</span>
-        <input ref="folderInput" v-model="newFolderName" type="text" placeholder="encounter-01" />
+      <label>
+        {{ target ? "New name" : "Folder name" }}
+        <input v-model="name" autofocus required @focus="($event.target as HTMLInputElement).select()" />
       </label>
-
       <template #footer>
-        <button class="ghost-button" type="button" @click="closeFolderPrompt">Cancel</button>
-        <button class="primary-button" type="submit" :disabled="busy || !newFolderName.trim()">Create</button>
-      </template>
-    </ControlDialog>
-
-    <ControlDialog
-      :open="isRenamePromptOpen"
-      title="Rename Item"
-      :description="renameTarget ? `Rename ${renameTarget.name}.` : ''"
-      title-id="rename-prompt-title"
-      @close="closeRenamePrompt"
-      @submit="submitRenamePrompt"
-    >
-      <label class="control-field">
-        <span>New name</span>
-        <input ref="renameInput" v-model="renameName" type="text" placeholder="new-file-name" />
-      </label>
-
-      <template #footer>
-        <button class="ghost-button" type="button" @click="closeRenamePrompt">Cancel</button>
-        <button class="primary-button" type="submit" :disabled="busy || !renameName.trim()">Rename</button>
+        <button
+          v-if="target"
+          class="delete-button"
+          type="button"
+          :disabled="busy"
+          @click="promptOpen = false; emit('deleteEntry', target)"
+        >Delete</button>
+        <button type="button" @click="promptOpen = false">Cancel</button>
+        <button class="primary-button" :disabled="busy || !name.trim() || name.trim() === target?.name">
+          {{ target ? "Rename" : "Create" }}
+        </button>
       </template>
     </ControlDialog>
   </aside>

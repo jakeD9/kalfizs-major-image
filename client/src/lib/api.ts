@@ -127,3 +127,7 @@ export async function provisionWifi(ssid: string, password: string): Promise<{ m
     }),
   );
 }
+
+export function mediaUrl(path: string) {
+  return `/media/${path.split("/").map(encodeURIComponent).join("/")}`;
+}

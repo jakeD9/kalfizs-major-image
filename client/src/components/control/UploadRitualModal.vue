@@ -30,10 +30,8 @@ function onDrop(event: DragEvent) {
 <template>
   <ControlDialog
     :open="open"
-    size="md"
-    title="New Image Ritual"
-    :description="`Bind a new realm to ${props.currentPath ? `/${props.currentPath}` : 'the collection'}.`"
-    title-id="upload-title"
+    title="Upload map"
+    :description="`Upload to ${props.currentPath ? `/${props.currentPath}` : 'the collection'}.`"
     @close="emit('close')"
     @submit="emit('submit')"
   >
@@ -46,7 +44,7 @@ function onDrop(event: DragEvent) {
 
     <template #footer>
       <button class="ghost-button" type="button" :disabled="busy" @click="emit('close')">Cancel</button>
-      <button class="primary-button" type="submit" :disabled="busy || !file">Begin Upload</button>
+      <button class="primary-button" type="submit" :disabled="busy || !file">Upload</button>
     </template>
   </ControlDialog>
 </template>

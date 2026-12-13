@@ -1,39 +1,44 @@
 <script setup lang="ts">
-import { faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+import { ref, watch } from "vue";
 
-import type { BootConfig } from "../../lib/config";
+defineProps<{ activePath?: string | null }>();
 
-defineProps<{
-  config: BootConfig;
-}>();
+const themes = {
+  brass: "Brass Workshop",
+  forest: "Field Notes",
+  prism: "Prism Journal",
+  night: "Midnight",
+};
+
+const theme = ref("brass");
+try {
+  const saved = localStorage.getItem("kalfiz-theme");
+  if (saved && Object.keys(themes).includes(saved)) theme.value = saved;
+} catch {
+  // Storage can be disabled in private browsing.
+}
+document.documentElement.dataset.theme = theme.value;
+watch(theme, (name) => {
+  document.documentElement.dataset.theme = name;
+  try {
+    localStorage.setItem("kalfiz-theme", name);
+  } catch {
+    // Keep the selected theme for this session.
+  }
+});
 </script>
 
 <template>
   <header class="control-header">
-    <div class="control-title">
-      <span class="control-glyph" aria-hidden="true">
-        <FontAwesomeIcon :icon="faWandMagicSparkles" />
-      </span>
-      <div>
-        <p class="control-kicker">Kalfiz's Major Image</p>
-        <h1>Map Grimoire</h1>
-      </div>
-    </div>
-
-    <dl class="control-config" aria-label="Controller configuration">
-      <div>
-        <dt>Mode</dt>
-        <dd>{{ config.runtimeMode }}</dd>
-      </div>
-      <div>
-        <dt>Controller</dt>
-        <dd>{{ config.controllerUrl }}</dd>
-      </div>
-      <div>
-        <dt>Kiosk</dt>
-        <dd>{{ config.kioskUrl }}</dd>
-      </div>
-    </dl>
+    <h1><img src="./emblem.webp" alt="" />Kalfiz</h1>
+    <span class="kicker">Illusion Apparatus</span>
+    <img class="optics" src="./optics.webp" alt="" />
+    <span class="projection" :title="activePath || ''" role="status">
+      <span v-if="activePath" class="live-dot"></span>
+      {{ activePath ? 'Projecting · ' + activePath.split('/').pop() : 'Display idle' }}
+    </span>
+    <select v-model="theme" aria-label="Color theme">
+      <option v-for="(label, key) in themes" :key="key" :value="key">{{ label }}</option>
+    </select>
   </header>
 </template>

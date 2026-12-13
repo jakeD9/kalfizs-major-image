@@ -1,61 +1,31 @@
 <script setup lang="ts">
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
-import { computed } from "vue";
+import { ref, useId, watchPostEffect } from "vue";
 
-const props = withDefaults(
-  defineProps<{
-    open: boolean;
-    title: string;
-    description?: string;
-    titleId?: string;
-    size?: "sm" | "md";
-  }>(),
-  {
-    description: "",
-    titleId: "",
-    size: "sm",
-  },
-);
+const props = defineProps<{ open: boolean; title: string; description?: string }>();
+const emit = defineEmits<{ close: []; submit: [] }>();
+const dialog = ref<HTMLDialogElement>();
+const titleId = useId();
 
-const emit = defineEmits<{
-  close: [];
-  submit: [];
-}>();
-
-const resolvedTitleId = computed(() => props.titleId || `control-dialog-${props.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
+watchPostEffect(() => {
+  if (props.open) dialog.value?.showModal();
+  else dialog.value?.close();
+});
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="open"
-      class="control-dialog-overlay"
-      role="dialog"
-      aria-modal="true"
-      :aria-labelledby="resolvedTitleId"
-      @click.self="emit('close')"
-    >
-      <form class="control-dialog" :class="`control-dialog-${size}`" @submit.prevent="emit('submit')">
-        <div class="control-dialog-rule" aria-hidden="true"></div>
-        <header class="control-dialog-header">
-          <div>
-            <h2 :id="resolvedTitleId">{{ title }}</h2>
-            <p v-if="description">{{ description }}</p>
-          </div>
-          <button class="icon-button" type="button" :aria-label="`Close ${title} dialog`" @click="emit('close')">
-            <FontAwesomeIcon :icon="faXmark" aria-hidden="true" />
-          </button>
-        </header>
-
-        <div class="control-dialog-body">
-          <slot></slot>
-        </div>
-
-        <footer class="control-dialog-footer">
-          <slot name="footer"></slot>
-        </footer>
-      </form>
-    </div>
-  </Teleport>
+  <dialog ref="dialog" :aria-labelledby="titleId" @cancel.prevent="emit('close')" @click.self="emit('close')">
+    <form @submit.prevent="emit('submit')">
+      <header>
+        <h2 :id="titleId">{{ title }}</h2>
+        <button type="button" aria-label="Close" @click="emit('close')">
+          <FontAwesomeIcon :icon="faXmark" />
+        </button>
+      </header>
+      <p v-if="description">{{ description }}</p>
+      <slot />
+      <footer><slot name="footer" /></footer>
+    </form>
+  </dialog>
 </template>

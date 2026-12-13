@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import GridOverlay from "./GridOverlay.vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 
-import type { DisplayState } from "../lib/api";
+import { mediaUrl, type DisplayState } from "../lib/api";
 
 const displayState = ref<DisplayState | null>(null);
 let reconnectTimer: number | undefined;
@@ -13,28 +14,7 @@ const imageUrl = computed(() => {
     return "";
   }
   const stamp = encodeURIComponent(displayState.value.updated_at || Date.now().toString());
-  return `/media/${encodeURI(displayState.value.active_media_path)}?t=${stamp}`;
-});
-const gridColorMap: Record<DisplayState["grid"]["color"], string> = {
-  white: "rgba(255, 255, 255, 0.32)",
-  black: "rgba(0, 0, 0, 0.46)",
-  red: "rgba(255, 180, 171, 0.52)",
-  gold: "rgba(255, 183, 125, 0.52)",
-  blue: "rgba(125, 194, 255, 0.48)",
-  green: "rgba(142, 220, 157, 0.48)",
-};
-const gridStyle = computed(() => {
-  const grid = displayState.value?.grid;
-  if (!grid) {
-    return {};
-  }
-  const color = gridColorMap[grid.color] ?? gridColorMap.white;
-  const thickness = `${grid.thickness}px`;
-  return {
-    backgroundImage: `linear-gradient(${color} ${thickness}, transparent ${thickness}), linear-gradient(90deg, ${color} ${thickness}, transparent ${thickness})`,
-    backgroundSize: `${grid.size}px ${grid.size}px`,
-    backgroundPosition: `${grid.offset_x}px ${grid.offset_y}px`,
-  };
+  return `${mediaUrl(displayState.value.active_media_path)}?t=${stamp}`;
 });
 
 function connect() {
@@ -61,7 +41,7 @@ onUnmounted(() => {
 
 <template>
   <main class="display-shell">
-    <div v-if="isVisible && displayState?.grid.enabled" class="grid-overlay" :style="gridStyle"></div>
+    <GridOverlay v-if="isVisible && displayState" :grid="displayState.grid" />
     <img v-if="isVisible" class="display-image" :src="imageUrl" alt="Battlemap display" />
     <div v-else class="display-empty">
       <div>
