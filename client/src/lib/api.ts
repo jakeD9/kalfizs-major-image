@@ -118,12 +118,50 @@ export async function applyDisplay(activeMediaPath: string): Promise<DisplayStat
   );
 }
 
-export async function provisionWifi(ssid: string, password: string): Promise<{ message: string; success: boolean }> {
-  return parseResponse<{ message: string; success: boolean }>(
+export interface NetworkStatus {
+  attempt: number;
+  mode: "auto" | "runtime" | "provision" | "connecting" | "recovering" | "standalone";
+  message: string;
+  ssid: string;
+  address: string;
+  controller_url: string;
+  hotspot_ssid: string;
+  hotspot_address: string;
+  enabled: boolean;
+}
+
+export interface WifiNetwork {
+  ssid: string;
+  signal: number;
+  secured: boolean;
+}
+
+export async function getNetworkStatus() {
+  return parseResponse<NetworkStatus>(await fetch("/api/provision/network-status", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(4500),
+  }));
+}
+
+export async function scanNetworks() {
+  return parseResponse<{ networks: WifiNetwork[]; cached: boolean }>(
+    await fetch("/api/provision/networks", { cache: "no-store" }),
+  );
+}
+
+export async function startStandalone() {
+  return parseResponse<{ controller_url: string }>(
+    await fetch("/api/provision/standalone", { method: "POST" }),
+  );
+}
+
+export async function provisionWifi(ssid: string, password: string) {
+  return parseResponse<{ message: string }>(
     await fetch("/api/provision/wifi", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ssid, password: password || null }),
+      signal: AbortSignal.timeout(6000),
     }),
   );
 }

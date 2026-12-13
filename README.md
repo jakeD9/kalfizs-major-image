@@ -21,11 +21,7 @@ Local-first Raspberry Pi battlemap display and media manager for tabletop play. 
   - pending and active media
   - confirmation/apply flow
   - grid toggle, size, and offset
-- Raspberry Pi helper scripts and `systemd` units for:
-  - app startup
-  - Chromium kiosk launch
-  - boot mode selection
-  - provisioning hotspot startup
+- A systemd service for FastAPI and NetworkManager setup, with Chromium launched by the desktop session
 - GitHub Actions workflows for CI and release bundle publishing
 
 ## Project layout
@@ -166,7 +162,7 @@ export KALFIZ_CLIENT_DEV_SERVER_URL=http://127.0.0.1:5173
 
 ## Release-driven Raspberry Pi install
 
-Target OS: Raspberry Pi OS Bookworm.
+Use Raspberry Pi OS Bookworm with the desktop, automatic desktop login, and the WiFi country configured. The Pi needs internet access for the initial installation.
 
 Production installs are designed to come from GitHub Release bundles, not a raw git checkout. GitHub Actions builds the Vue client, stages the assets into the backend package, builds the Python wheel, and publishes a Pi bundle named like `kalfiz-major-image-v0.2.0-pi.tar.gz`.
 
@@ -194,7 +190,8 @@ The bootstrap script:
 
 - installs required OS packages:
   - `python3-venv`
-  - `chromium-browser`
+  - `chromium`
+  - `curl` and `dnsmasq-base`
   - `network-manager`
   - `avahi-daemon`
 - creates `/opt/kalfiz-major-image`
@@ -204,9 +201,9 @@ The bootstrap script:
 - creates a virtualenv and installs the packaged backend wheel
 - installs the `systemd` units into `/etc/systemd/system/`
 - sets the Pi hostname and enables mDNS
-- enables `NetworkManager`, `avahi-daemon`, and `kalfiz-boot.service`
+- enables `NetworkManager`, `avahi-daemon`, and `kalfiz-app.service`
 
-After reboot, the controller UI should be reachable at `http://kalfiz.local:8000/control` by default.
+After reboot, follow the instructions on the monitor. The desktop launches Chromium using `/etc/xdg/autostart/kalfiz-kiosk.desktop`.
 
 ### Environment file on the Pi
 
@@ -214,11 +211,16 @@ The systemd units read environment variables from `/etc/default/kalfiz-major-ima
 
 For Pi installs, the default media path is `/var/lib/kalfiz-major-image/media` so uploaded files live outside the app install directory and can survive uninstalling or replacing the app code.
 
-Important note:
+The installer sets `KALFIZ_RUNTIME_MODE=auto` and generates a random hotspot password on first install or when migrating the old shared default. The root-only environment file retains a custom password. The installer copies the kiosk URL into the desktop launcher, so rerun it after changing that URL.
 
-- You generally only need to enable `kalfiz-boot.service`
-- `kalfiz-boot.service` decides whether to start runtime mode or provisioning mode
-- The app, kiosk, and hotspot services are started by that boot service as needed
+### Connecting at the table
+
+- **Saved network.** Join the same network on your device. Scan the controller QR code on the monitor or open `http://kalfiz.local:8000/control`. The QR code uses the local IPv4 address. The network must allow devices to reach each other.
+- **New venue.** Scan the first code to join `Kalfiz-Setup`. Stay connected if your device warns about internet access. Scan the second code or visit `http://192.168.4.1:8000/provision`. Pick a network or enter its name manually. The list can show cached results while the radio hosts the hotspot. Setup supports open and personal WPA-PSK networks.
+- **Handoff.** Tap **Save and connect**. The hotspot pauses while the Pi joins. When the monitor says **Ready to project**, reconnect your device to the same WiFi and scan the controller code or open the address shown. If setup returns, rejoin the hotspot and retry. NetworkManager saves successful profiles in `/etc/NetworkManager/system-connections/`.
+- **Standalone.** Choose **Play without WiFi** to keep your device connected directly to the Pi. The controller opens immediately. Reboot to resume automatic network selection.
+
+The Pi generates QR codes locally. The WiFi join code is available only through the loopback display. Network changes require setup mode and `KALFIZ_ALLOW_NETWORK_MUTATIONS=true`. Automatic mode accepts setup requests at the hotspot address. Use a trusted network for play because the controller is available to other devices on the LAN.
 
 ### Uninstall from the Pi
 
@@ -247,24 +249,23 @@ If you changed `KALFIZ_MEDIA_ROOT`, remove that directory instead of `/var/lib/k
 
 ### Boot sequence
 
-This chart shows the intended boot sequence. The two yellow steps are still in progress.
+The same kiosk page handles setup, controller discovery and map display.
 
 ```mermaid
 flowchart TD
-    A[Power on Pi] --> B{Connected to WiFi?}
-    B -->|Yes| C[Start application]
-    C --> D[Launch fullscreen kiosk]
-    B -->|No| E[Start hotspot]
-    E --> F[Show setup instructions]
-    F --> G[Enter WiFi credentials]
-    G --> H{Connected?}
-    H -->|Yes| I[Switch to runtime mode]
-    I --> C
-    H -->|No| J[Show error and retry]
-    J --> F
-
-    style I fill:#fbbf24,color:#111
-    style J fill:#fbbf24,color:#111
+    A[Power on Pi] --> B{Saved network connected?}
+    B -->|Yes| C[Show controller QR code]
+    C --> D[Cast map to the monitor]
+    B -->|No| E[Start setup hotspot]
+    E --> F[Scan join and setup codes]
+    F --> G{How will you play?}
+    G -->|Standalone| H[Keep hotspot and open controller]
+    H --> C
+    G -->|Venue WiFi| I[Enter credentials and pause hotspot]
+    I --> J{Connected?}
+    J -->|Yes| C
+    J -->|No| K[Show error and restore hotspot]
+    K --> F
 ```
 
 ## Current scope

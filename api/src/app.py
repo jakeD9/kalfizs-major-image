@@ -3,12 +3,12 @@ from __future__ import annotations
 import asyncio
 import json
 import mimetypes
-import subprocess
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 import uvicorn
-from fastapi import FastAPI, File, Form, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, status
+from fastapi import FastAPI, File, HTTPException, Form, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -16,14 +16,14 @@ from fastapi.templating import Jinja2Templates
 from .config import Settings, get_settings
 from .display_state import DisplayStateStore
 from .media import MediaLibrary
+from .network import Network
+from .provision import provision_routes
 from .models import (
     ApplyDisplaySelection,
     CreateFolderRequest,
     DeleteMediaRequest,
     DisplayState,
     DisplayStateUpdate,
-    ProvisionResult,
-    ProvisionWifiRequest,
     RenameMediaRequest,
 )
 
@@ -149,7 +149,19 @@ def create_app(settings: Settings | None = None, package_root: Path | None = Non
         client_dev_server_url=app_settings.client_dev_server_url,
     )
 
-    app = FastAPI(title=app_settings.app_title)
+    network = Network(app_settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if network.mode == "auto":
+            network.task = asyncio.create_task(network.boot())
+        yield
+        if network.task and not network.task.done():
+            network.task.cancel()
+
+    app = FastAPI(title=app_settings.app_title, lifespan=lifespan)
+    app.state.network = network
+    app.include_router(provision_routes(network))
     if (resolved_root / "static" / "client" / "assets").exists():
         app.mount("/assets", StaticFiles(directory=str(resolved_root / "static" / "client" / "assets")), name="assets")
     app.state.settings = app_settings
@@ -159,7 +171,7 @@ def create_app(settings: Settings | None = None, package_root: Path | None = Non
 
     @app.get("/", response_class=HTMLResponse)
     async def root() -> Response:
-        if app_settings.runtime_mode == "provision":
+        if network.mode not in ("runtime", "standalone"):
             return RedirectResponse(url="/provision", status_code=status.HTTP_307_TEMPORARY_REDIRECT)
         return RedirectResponse(url="/control", status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 
@@ -182,7 +194,7 @@ def create_app(settings: Settings | None = None, package_root: Path | None = Non
     @app.get("/api/status")
     async def status_summary() -> dict[str, object]:
         return {
-            "runtime_mode": app_settings.runtime_mode,
+            "runtime_mode": network.mode,
             "media_root": str(app_settings.media_root),
             "display_state": state_store.snapshot().model_dump(mode="json"),
             "kiosk_url": app_settings.kiosk_url,
@@ -227,11 +239,15 @@ def create_app(settings: Settings | None = None, package_root: Path | None = Non
 
     @app.put("/api/display-state")
     async def update_display_state(request_data: DisplayStateUpdate) -> dict[str, object]:
+        if network.mode not in ("runtime", "standalone"):
+            raise HTTPException(409, "Finish setup before casting.")
         state = await state_store.update(request_data)
         return state.model_dump(mode="json")
 
     @app.post("/api/display-state/apply")
     async def apply_display(request_data: ApplyDisplaySelection) -> dict[str, object]:
+        if network.mode not in ("runtime", "standalone"):
+            raise HTTPException(409, "Finish setup before casting.")
         state = await state_store.apply_selection(request_data.active_media_path)
         return state.model_dump(mode="json")
 
@@ -249,19 +265,6 @@ def create_app(settings: Settings | None = None, package_root: Path | None = Non
         file_path = media_library.file_path_for_serving(relative_path)
         return FileResponse(file_path, media_type=mimetypes.guess_type(file_path.name)[0])
 
-    @app.post("/api/provision/wifi")
-    async def provision_wifi(request_data: ProvisionWifiRequest) -> dict[str, object]:
-        result = await _run_wifi_provision(app_settings, request_data)
-        return result.model_dump(mode="json")
-
-    @app.get("/api/provision/network-status")
-    async def network_status() -> dict[str, str]:
-        return {
-            "mode": app_settings.runtime_mode,
-            "hotspot_ssid": app_settings.hotspot_ssid,
-            "hotspot_address": app_settings.hotspot_address,
-        }
-
     return app
 
 
@@ -270,12 +273,12 @@ def _render_page(request: Request, page: str) -> HTMLResponse:
     frontend_assets: FrontendAssets = request.app.state.frontend_assets
     bootstrap = {
         "page": page,
-        "runtimeMode": settings.runtime_mode,
+        "runtimeMode": request.app.state.network.mode,
         "controllerUrl": settings.controller_url,
         "kioskUrl": settings.kiosk_url,
         "provisionUrl": settings.provision_url,
         "hotspotSsid": settings.hotspot_ssid,
-        "hotspotAddress": settings.hotspot_address,
+        "hotspotAddress": request.app.state.network.setup_url,
         "deviceHostname": settings.device_hostname,
         "mdnsHostname": settings.mdns_hostname,
         "mediaRoot": str(settings.media_root),
@@ -293,28 +296,6 @@ def _render_page(request: Request, page: str) -> HTMLResponse:
     )
 
 
-async def _run_wifi_provision(settings: Settings, request_data: ProvisionWifiRequest) -> ProvisionResult:
-    if not settings.allow_network_mutations:
-        return ProvisionResult(
-            success=False,
-            message="Network mutations are disabled. Set KALFIZ_ALLOW_NETWORK_MUTATIONS=true on the Pi to enable WiFi provisioning.",
-        )
-
-    command = ["nmcli", "device", "wifi", "connect", request_data.ssid]
-    if request_data.password:
-        command.extend(["password", request_data.password])
-
-    process = await asyncio.create_subprocess_exec(
-        *command,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    stdout, stderr = await process.communicate()
-    if process.returncode == 0:
-        return ProvisionResult(success=True, message=stdout.decode().strip() or "Connected successfully")
-    return ProvisionResult(success=False, message=stderr.decode().strip() or "Failed to connect")
-
-
 def main() -> None:
     settings = get_settings()
     uvicorn.run(
@@ -322,6 +303,7 @@ def main() -> None:
         host=settings.app_host,
         port=settings.app_port,
         reload=False,
+        proxy_headers=False,
     )
 
 

@@ -1,0 +1,127 @@
+.workshop {
+  --ink: #093e40;
+  --copper: #885121;
+  --line: #d9c4a6;
+  color-scheme: light;
+  color: var(--ink);
+  background: #fcf6eb;
+  min-height: 100dvh;
+  font: 16px/1.45 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  isolation: isolate;
+}
+
+.workshop header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 3vw;
+}
+
+.workshop header strong { font-size: 1.6rem; letter-spacing: -.04em; }
+.workshop header img { width: 42px; border-radius: 50%; }
+.workshop header .lenses { margin-left: auto; width: 32vw; height: 56px; border-radius: 0; }
+.workshop header span, .workshop .overline {
+  color: var(--copper);
+  font-size: .76em;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+}
+
+.workshop header span { padding-left: 14px; border-left: 1px solid var(--line); }
+.workshop :is(h1,h2,p) { margin: 0; }
+.workshop h1 { font-size: 1.85em; line-height: 1.15; letter-spacing: -.04em; }
+.workshop h2 { font-size: 1.15em; }
+.workshop a { color: var(--ink); font-weight: 600; }
+.workshop .warning { padding: .7em 1em; border-left: 3px solid #9c4022; background: #f9e7d6; color: #813315; }
+.workshop img:not(.qr) { mix-blend-mode: multiply; }
+.workshop .lantern { width: 150px; max-height: 16vh; object-fit: contain; }
+.workshop :is(.lantern, .lenses) { mask-image: radial-gradient(ellipse 68% 66%, black 62%, transparent); }
+
+.monitor {
+  height: 100dvh;
+  font-size: clamp(16px, 2.5vh, 36px);
+  overflow: auto;
+}
+.monitor section {
+  margin: auto;
+  padding: 2vh 4vw;
+  display: grid;
+  justify-items: center;
+  gap: 1.2vh;
+  text-align: center;
+}
+.monitor .lantern { width: 24vh; }
+.monitor .qr {
+  display: block;
+  width: min(32vh, 32vw);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 1.6vh auto;
+  image-rendering: pixelated;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 76em;
+  margin-top: 3vh;
+}
+.steps article { padding: 0 3vw; }
+.steps article + article { border-left: 1px solid var(--line); }
+.steps p { max-width: 36ch; margin: auto; }
+
+.phone section, .phone form, .phone aside {
+  display: grid;
+  gap: 14px;
+}
+.phone section { width: min(460px, 100%); margin: auto; padding: 24px; }
+.phone .lantern { width: 116px; }
+.phone button, .phone .action { border-radius: 8px; min-height: 46px; }
+.phone button { background: transparent; color: var(--ink); font-weight: 600; padding: 8px; }
+.phone button:enabled:hover { background: #eee6d6; }
+.phone .action {
+  display: block;
+  padding: 12px;
+  background: var(--ink);
+  color: #fffaf1;
+  text-decoration: none;
+  text-align: center;
+}
+.phone button.action:enabled:hover { background: #13595a; }
+.phone :focus-visible { outline: 3px solid var(--copper); outline-offset: 2px; }
+.phone input {
+  display: block;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+.password { position: relative; display: block; }
+.password input { padding-right: 76px; }
+.password button { position: absolute; right: 6px; top: 2px; color: var(--copper); }
+.phone .networks { display: grid; max-height: 33vh; overflow-y: auto; }
+.networks button, .scan-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 12px;
+}
+.networks button { border-bottom: 1px solid var(--line); border-radius: 0; min-height: 54px; }
+.networks small { font-weight: 400; flex: none; display: flex; align-items: center; gap: 10px; }
+.signal-bars { display: flex; align-items: end; gap: 2px; }
+.signal-bars span { width: 3px; border-radius: 1px; background: currentColor; opacity: .22; }
+.signal-bars .filled { opacity: 1; }
+.phone aside { border-top: 1px solid var(--line); padding-top: 18px; gap: 8px; }
+.phone aside .action { margin-top: 6px; }
+@media (max-width: 640px) {
+  .workshop header .lenses { display: none; }
+  .phone section { margin-top: 0; }
+  .steps { grid-template-columns: 1fr; gap: 24px; }
+  .steps article + article { border: none; }
+  .monitor .qr { width: 46vw; }
+}

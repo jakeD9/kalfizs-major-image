@@ -11,7 +11,7 @@ A game master brings a Raspberry Pi and monitor to a tabletop session, joins the
 - **Deployment.** Run one FastAPI application on Raspberry Pi OS Bookworm. Use native systemd services for startup and recovery, Chromium for the fullscreen kiosk, and NetworkManager for WiFi. Native deployment lets the same OS manage networking and the display. The release process builds the Vue/Vite client and packages its assets with the backend so the Pi can install a release bundle. Developers can run the API and client separately. The early Docker and alternate frontend proposals were exploratory.
 - **Media.** Keep JPEG, PNG and WebP images in a configurable directory on local storage. The controller browses the actual directory tree, previews and uploads images, renames and deletes entries, and creates folders. Validate paths, names and supported types at the API boundary. The filesystem is the catalog, so there is no second index to synchronize.
 - **Display.** Serve the controller at `/control` and the kiosk at `/display`. Previewing a map must leave the players' screen alone until the game master applies it. One backend process holds the pending and active media references, applied flag and grid settings in memory. The display receives state over `/ws/display`. Grid enablement, cell size and offsets can change during play. Restarting clears the session while preserving the media library.
-- **Boot.** On known WiFi, start the app and display kiosk. Without WiFi, start a hotspot and show its name and setup address on the monitor. The user enters credentials at `/provision`, and the OS manages the connection. A successful join should switch the appliance to runtime. A failed join should leave setup reachable for another attempt. This last handoff is still open.
+- **Boot.** On known WiFi, start the app and display kiosk. Without WiFi, start a hotspot and show its name and setup address on the monitor. The user enters credentials at `/provision`, and the OS manages the connection. A successful join should switch the appliance to runtime. A failed join should leave setup reachable for another attempt. Standalone play keeps the hotspot active until reboot. The handoff still needs a physical Pi check.
 
 ## Delivery sequence and acceptance
 
@@ -27,13 +27,15 @@ Statuses below carry forward the roadmap. A recorded completion is historical. P
 
 ### Remaining Phase 5 work
 
-The boot selector already requests the hotspot, app and provisioning kiosk. The WiFi endpoint invokes NetworkManager when network mutations are enabled. Its success response reports the connection result. Completing the phase requires the following checks and transition work.
+The app now selects the network mode through NetworkManager. The desktop launches one Chromium kiosk that follows the setup state through casting. The phone and monitor flows have been exercised with simulated WiFi. Complete these checks on a Pi before closing the phase.
 
 - [ ] On a Pi, verify hotspot readiness and service ordering on a cold boot with no known WiFi. Ensure the monitor shows usable connection instructions when the setup page is reachable.
 - [ ] Submit invalid credentials and verify that the monitor and setup page explain the failure and allow another attempt.
 - [ ] After a successful join, ensure the appliance leaves provisioning mode, the hotspot is down, the app uses runtime settings and the display kiosk opens. Reboot on the saved network and confirm normal startup.
 
-See [boot mode selection](../../scripts/boot_mode.sh), [service units](../../systemd), [provisioning endpoint](../../api/src/app.py) and the [deployment guide](../../README.md).
+- [ ] Choose standalone mode and cast a map while connected directly to the Pi. Reboot and confirm automatic selection resumes.
+
+See [boot mode selection](../../api/src/network.py), [service units](../../systemd), [provisioning endpoint](../../api/src/provision.py) and the [deployment guide](../../README.md).
 
 ## Deferred scope and earlier ideas
 

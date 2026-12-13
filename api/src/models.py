@@ -74,8 +74,8 @@ class CreateFolderRequest(BaseModel):
 
 
 class ProvisionWifiRequest(BaseModel):
-    ssid: str
-    password: str | None = None
+    ssid: str = Field(max_length=32, pattern=r"^[^\x00\r\n]+$")
+    password: str | None = Field(default=None, max_length=64, pattern=r"^[^\x00\r\n]*$", repr=False)
 
     @field_validator("ssid")
     @classmethod
@@ -83,9 +83,6 @@ class ProvisionWifiRequest(BaseModel):
         normalized = value.strip()
         if not normalized:
             raise ValueError("ssid must not be empty")
-        return normalized
-
-
-class ProvisionResult(BaseModel):
-    success: bool
-    message: str
+        if len(value.encode()) > 32:
+            raise ValueError("SSID must fit in 32 bytes")
+        return value

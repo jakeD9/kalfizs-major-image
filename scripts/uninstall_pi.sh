@@ -12,10 +12,6 @@ DEFAULT_MEDIA_DIR="/var/lib/kalfiz-major-image/media"
 MEDIA_ROOT="${DEFAULT_MEDIA_DIR}"
 SERVICE_FILES=(
   kalfiz-app.service
-  kalfiz-boot.service
-  kalfiz-kiosk.service
-  kalfiz-provision-hotspot.service
-  kalfiz-provision-kiosk.service
 )
 
 if [[ -f "${ENV_TARGET}" ]]; then
@@ -33,6 +29,8 @@ for service_file in "${SERVICE_FILES[@]}"; do
   rm -f "/etc/systemd/system/${service_file}"
 done
 
+rm -f /etc/xdg/autostart/kalfiz-kiosk.desktop
+nmcli connection delete id Kalfiz-Setup-AP 2>/dev/null || true
 systemctl daemon-reload
 systemctl reset-failed 2>/dev/null || true
 

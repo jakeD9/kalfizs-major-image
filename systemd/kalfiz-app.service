@@ -1,13 +1,14 @@
 [Unit]
 Description=Kalfiz Major Image app
-After=network-online.target
+After=NetworkManager.service network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 WorkingDirectory=/opt/kalfiz-major-image
 EnvironmentFile=-/etc/default/kalfiz-major-image
-EnvironmentFile=-/run/kalfiz-major-image/runtime.env
+RuntimeDirectory=kalfiz-major-image
+RuntimeDirectoryPreserve=restart
 ExecStart=/opt/kalfiz-major-image/scripts/start_app.sh
 Restart=always
 RestartSec=3

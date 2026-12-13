@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IdleDisplay from "./IdleDisplay.vue";
 import GridOverlay from "./GridOverlay.vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 
@@ -40,15 +41,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="display-shell">
+  <div class="display-shell">
     <GridOverlay v-if="isVisible && displayState" :grid="displayState.grid" />
     <img v-if="isVisible" class="display-image" :src="imageUrl" alt="Battlemap display" />
-    <div v-else class="display-empty">
-      <div>
-        <p>Kalfiz Major Image</p>
-        <h1>No image is active yet</h1>
-        <p>Use the controller UI on the local network to choose and confirm a battlemap.</p>
-      </div>
-    </div>
-  </main>
+    <IdleDisplay v-else />
+  </div>
 </template>
