@@ -9,6 +9,7 @@ if ! command -v "$CHROMIUM_BIN" >/dev/null; then
 fi
 
 until curl -fsS --max-time 3 "$DISPLAY_URL" >/dev/null 2>&1; do
+  [[ -x "$0" ]] || exit 0
   sleep 2
 done
 while [[ -x "$0" ]]; do

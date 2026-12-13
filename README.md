@@ -122,6 +122,30 @@ cd client
 yarn test
 ```
 
+### Local Pi walkthrough
+
+Run from the repository root with Docker running, ARM64 support, `uv`, and the client dependencies installed.
+
+```bash
+./tests/pi/run.sh
+```
+
+The script builds a local Pi release archive and verifies its checksum. Docker caches the ARM64 Debian Bookworm image layers, including Python 3.11, Chromium and the dependencies for offline installation. Each scenario gets a fresh container with no external network, host mounts or published ports. Docker removes it after the test.
+
+Look for three `PASS` lines per scenario, nine in total. Each container runs all three stages in order.
+
+1. **Install.** Run the bundled `install_pi.sh`. Check the version, virtual environment, configuration permissions, generated hotspot password, service registration and kiosk entry.
+2. **Validate.** Launch the installed service command with its configuration. Playwright drives separate display and controller sessions, uploads a map, casts it and checks the 64-pixel grid on the live display.
+3. **Uninstall.** Run the installed `uninstall_pi.sh`. Check that the process exits and the app, service, kiosk entry, runtime files and setup hotspot are gone. Compare checksums for the uploaded map, configuration and any WiFi profile created during setup.
+
+The three network scenarios cover different paths through setup.
+
+- **Retry** starts without known WiFi, checks the setup codes and signal bars, submits a bad password, then reconnects with the correct password.
+- **Standalone** chooses **Play without WiFi** and checks that the controller opens.
+- **Saved** starts with an existing connection and goes straight to **Ready to project**.
+
+The container uses offline systemd unit registration and simulates service management, hostname changes and NetworkManager commands. Use a Pi to verify the GitHub bootstrap download, live package installation, reboot, desktop kiosk startup, real WiFi switching, QR scanning and discovery from another device.
+
 ### Release versions
 
 Each push to `main` that passes tests and packaging publishes one Pi release for that commit. With `v0.3.0` as the highest release tag, the next release is `v0.3.1`. The release job stamps both package manifests in its build checkout. The versions committed to `main` represent the development baseline.
@@ -224,19 +248,15 @@ The Pi generates QR codes locally. The WiFi join code is available only through 
 
 ### Uninstall from the Pi
 
-To remove the app and `systemd` units while preserving uploaded media and the environment file:
+Run this on the Pi from a local terminal or over your normal network. Removing the setup hotspot can disconnect an SSH session using it.
 
 ```bash
 sudo /opt/kalfiz-major-image/scripts/uninstall_pi.sh
 ```
 
-That script:
+The script removes the app, Kalfiz services, kiosk autostart entry and setup hotspot. Close the Chromium kiosk window if it is still open. Shared packages, the Pi hostname and saved WiFi networks stay in place.
 
-- stops and disables the Kalfiz services
-- removes the Kalfiz unit files from `/etc/systemd/system/`
-- removes `/opt/kalfiz-major-image`
-- leaves `/var/lib/kalfiz-major-image/media` or your configured `KALFIZ_MEDIA_ROOT` in place
-- leaves `/etc/default/kalfiz-major-image` in place
+Uploaded maps and `/etc/default/kalfiz-major-image` survive a reinstall. If you used a custom installation directory, pass the same `INSTALL_DIR` to sudo. Move any media stored inside that directory elsewhere and update `KALFIZ_MEDIA_ROOT` before uninstalling.
 
 If you want to fully clean up later, you can remove the preserved files yourself after checking you no longer need them:
 
@@ -245,7 +265,7 @@ sudo rm -rf /var/lib/kalfiz-major-image
 sudo rm -f /etc/default/kalfiz-major-image
 ```
 
-If you changed `KALFIZ_MEDIA_ROOT`, remove that directory instead of `/var/lib/kalfiz-major-image`.
+If you changed `KALFIZ_MEDIA_ROOT`, check the configured location and back up your maps before deleting any files.
 
 ### Boot sequence
 

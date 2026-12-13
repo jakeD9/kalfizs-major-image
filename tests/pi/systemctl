@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Docker has no running systemd. Use its offline unit operations where possible.
+set -eu
+case "$*" in
+  enable\ *) exec /usr/bin/systemctl --root=/ "$@" ;;
+  "disable --now kalfiz-app.service")
+    kill "$(cat /tmp/kalfiz.pid)"
+    exec /usr/bin/systemctl --root=/ disable kalfiz-app.service ;;
+  "daemon-reload"|"restart NetworkManager"|"restart avahi-daemon") exit 0 ;;
+  *) echo "Unexpected systemctl $*" >&2; exit 1 ;;
+esac

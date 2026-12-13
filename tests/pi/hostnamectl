@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -eu
+[[ "$1" == set-hostname ]]
+echo "$2" > /tmp/requested-hostname
