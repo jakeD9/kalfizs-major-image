@@ -247,33 +247,24 @@ If you changed `KALFIZ_MEDIA_ROOT`, remove that directory instead of `/var/lib/k
 
 ### Boot sequence
 
-This is the startup flow after the Pi reboots and `kalfiz-boot.service` runs.
+This chart shows the intended boot sequence. The two yellow steps are still in progress.
 
 ```mermaid
-sequenceDiagram
-    participant S as systemd
-    participant B as kalfiz-boot.service
-    participant M as boot mode check
-    participant A as kalfiz-app.service
-    participant K as kalfiz-kiosk.service
-    participant H as provision hotspot service
-    participant P as provision kiosk service
+flowchart TD
+    A[Power on Pi] --> B{Connected to WiFi?}
+    B -->|Yes| C[Start application]
+    C --> D[Launch fullscreen kiosk]
+    B -->|No| E[Start hotspot]
+    E --> F[Show setup instructions]
+    F --> G[Enter WiFi credentials]
+    G --> H{Connected?}
+    H -->|Yes| I[Switch to runtime mode]
+    I --> C
+    H -->|No| J[Show error and retry]
+    J --> F
 
-    S->>B: Start at boot
-    B->>M: Check NetworkManager connection state
-
-    alt Already connected to WiFi
-        M->>B: runtime mode
-        B->>A: Start app backend
-        B->>K: Start display kiosk
-        B->>H: Stop provisioning hotspot
-        B->>P: Stop provisioning kiosk
-    else Not connected
-        M->>B: provision mode
-        B->>H: Start WiFi hotspot
-        B->>A: Start app backend
-        B->>P: Start provisioning kiosk
-    end
+    style I fill:#fbbf24,color:#111
+    style J fill:#fbbf24,color:#111
 ```
 
 ## Current scope
